@@ -1,5 +1,6 @@
+import json
 import streamlit as st
-from agents import build_reader_agent, build_search_agent, writer_chain, critic_chain
+from workflow import run_research_pipeline
 import time
 
 # ============================================================================
@@ -184,176 +185,141 @@ with st.sidebar:
 if run_button and topic:
     st.success(f"🎯 **Researching:** {topic}")
     st.markdown("---")
-    
-    # Progress tracking
     progress_bar = st.progress(0)
     status_text = st.empty()
-    
+
     try:
-        # ====================================================================
-        # STEP 1: SEARCH AGENT
-        # ====================================================================
-        status_text.info("⏳ Step 1/4: Searching for information...")
-        progress_bar.progress(25)
-        
-        st.markdown("""
-        <div class="step-container">
-            <div class="step-title">📊 Step 1: Web Search Results</div>
-        </div>
-        """, unsafe_allow_html=True)
-        
-        search_placeholder = st.container()
-        
-        search_agent = build_search_agent()
-        search_result = search_agent(f"Find recent, reliable and detailed information about: {topic}")
-        search_results = search_result if search_result else "No results found"
-        
-        with search_placeholder:
-            st.markdown("""
-            <div class="step-content">
-            """ + search_results.replace('\n', '<br>') + """
-            </div>
-            """, unsafe_allow_html=True)
-        
-        # ====================================================================
-        # STEP 2: READER AGENT
-        # ====================================================================
-        status_text.info("⏳ Step 2/4: Scraping content from sources...")
-        progress_bar.progress(50)
-        
-        st.markdown("""
-        <div class="step-container">
-            <div class="step-title">📄 Step 2: Content Extraction</div>
-        </div>
-        """, unsafe_allow_html=True)
-        
-        reader_placeholder = st.container()
-        
-        reader_agent = build_reader_agent()
-        reader_result = reader_agent(f"Based on the following result about '{topic}', pick the most relevant URL and scrape it for deeper content.\n\nSearch Results:\n{search_results[:800]}")
-        scraped_content = reader_result if reader_result else "Could not scrape content"
-        
-        with reader_placeholder:
-            st.markdown("""
-            <div class="step-content">
-            """ + scraped_content[:500].replace('\n', '<br>') + ("""<br><br><em>... (content truncated for display)</em>""" if len(scraped_content) > 500 else "") + """
-            </div>
-            """, unsafe_allow_html=True)
-        
-        # ====================================================================
-        # STEP 3: WRITER CHAIN
-        # ====================================================================
-        status_text.info("⏳ Step 3/4: Generating research report...")
-        progress_bar.progress(75)
-        
-        st.markdown("""
-        <div class="step-container">
-            <div class="step-title">📝 Step 3: Generated Research Report</div>
-        </div>
-        """, unsafe_allow_html=True)
-        
-        research_combined = (
-            f"SEARCH RESULTS : \n {search_results} \n\n"
-            f"DETAILED SCRAPED CONTENT : \n {scraped_content} \n\n"
-        )
-        
-        report = writer_chain.invoke({
-            "topic": topic,
-            "research": research_combined
-        })
-        
-        # Display report with better formatting
-        report_col = st.container()
-        with report_col:
-            st.markdown("""
-            <div class="step-content">
-            """ + report.replace('\n', '<br>').replace('**', '<strong>').replace('- ', '• ') + """
-            </div>
-            """, unsafe_allow_html=True)
-        
-        # ====================================================================
-        # STEP 4: CRITIC CHAIN
-        # ====================================================================
-        status_text.info("⏳ Step 4/4: Evaluating report quality...")
-        progress_bar.progress(90)
-        
-        feedback = critic_chain.invoke({
-            "report": report
-        })
-        
-        # Parse score from feedback
-        score = "N/A"
-        try:
-            if "Score:" in feedback:
-                score_text = feedback.split("Score:")[1].split("\n")[0].strip().split("/")[0]
-                score = score_text
-        except:
-            pass
-        
-        # Display evaluation with score
-        st.markdown("""
-        <div class="step-container">
-            <div class="step-title">✅ Step 4: Quality Evaluation & Feedback</div>
-        </div>
-        """, unsafe_allow_html=True)
-        
-        eval_col1, eval_col2, eval_col3 = st.columns([2, 1, 2])
-        
-        with eval_col2:
-            st.markdown(f'<div class="report-score">{score}/10</div>', unsafe_allow_html=True)
-            st.markdown('<p style="text-align: center; color: #666; font-size: 0.9rem;">Quality Score</p>', unsafe_allow_html=True)
-        
-        with eval_col1:
-            pass
-        
-        with eval_col3:
-            pass
-        
-        st.markdown("""
-        <div class="step-content">
-        """ + feedback.replace('\n', '<br>').replace('**', '<strong>').replace('- ', '• ') + """
-        </div>
-        """, unsafe_allow_html=True)
-        
-        # ====================================================================
-        # COMPLETION
-        # ====================================================================
+        progress_bar.progress(10)
+        status_text.info("⏳ Running the planner, search, reader, writer, verification, and critic agents...")
+
+        history = st.session_state.get("research_history", [])
+        session_context = list(history)
+
+        with st.spinner("Executing the upgraded multi-agent workflow..."):
+            result = run_research_pipeline(topic, session_context=session_context)
+
+        st.session_state.research_history = session_context + [f"Completed research on: {topic}"]
+
         progress_bar.progress(100)
-        status_text.success("✨ Research pipeline completed successfully!")
-        
+        status_text.success("✨ Research workflow completed successfully!")
+
+        st.subheader("🧭 Planner / Coordinator Agent")
+        if result.get("plan"):
+            for index, task in enumerate(result["plan"], start=1):
+                st.markdown(f"{index}. {task}")
+        else:
+            st.info("No plan generated.")
+
         st.divider()
-        
-        # Download section
+
+        st.subheader("📊 Agent Execution Tracking")
+        if result.get("execution_log"):
+            st.dataframe(result["execution_log"], use_container_width=True)
+        else:
+            st.info("No execution records were captured.")
+
+        st.divider()
+
+        metrics = result.get("metrics", {})
+        metrics_col1, metrics_col2, metrics_col3, metrics_col4 = st.columns(4)
+        with metrics_col1:
+            st.metric("LLM Calls", metrics.get("llm_calls", 0), help="Total LLM invocations across agents")
+        with metrics_col2:
+            st.metric("Total Tokens", metrics.get("total_tokens", 0), help="Total tokens consumed")
+        with metrics_col3:
+            st.metric("Est. Cost", f"${metrics.get('estimated_cost', 0.0):.6f}", help="Approximate token-based cost")
+        with metrics_col4:
+            st.metric("Research Time", f"{metrics.get('total_research_time', 0.0)}s", help="End-to-end workflow duration")
+
+        st.divider()
+
+        st.subheader("📚 Research Sources")
+        sources = result.get("sources_summary", [])
+        if sources:
+            for source in sources:
+                st.markdown(
+                    f"- [{source.get('title', 'Untitled Source')}]({source.get('url', '#')})\n  {source.get('snippet', '')}",
+                    unsafe_allow_html=False
+                )
+        else:
+            st.info("No sources were returned.")
+
+        st.divider()
+
+        st.subheader("📝 Final Research Report")
+        st.markdown(result.get("report", "No report generated."))
+
+        st.divider()
+
+        st.subheader("✅ Fact Verification")
+        if result.get("fact_check"):
+            st.json(result.get("fact_check", {}))
+        else:
+            st.info("No fact verification results available.")
+
+        st.divider()
+
+        st.subheader("🧠 Critic Evaluation")
+        st.markdown(result.get("critic", "No critic feedback available."))
+
+        st.divider()
+
+        st.subheader("📈 LLM Evaluation")
+        evaluation = result.get("evaluation") or {}
+        if evaluation:
+            eval_cols = st.columns(5)
+            score_map = {
+                "Accuracy": "Accuracy",
+                "Relevance": "Relevance",
+                "Completeness": "Completeness",
+                "Source Grounding": "Source Grounding",
+                "Overall Quality": "Overall Quality",
+            }
+
+            for idx, (score_name, label) in enumerate(score_map.items()):
+                with eval_cols[idx]:
+                    score_value = evaluation.get(score_name, 0.0)
+                    st.metric(label, f"{score_value:.1f}/10")
+
+            summary = evaluation.get("summary", "")
+            if summary:
+                st.caption(summary)
+
+            with st.expander("View raw evaluation JSON"):
+                st.json(evaluation)
+        else:
+            st.info("No evaluation data available.")
+
+        st.divider()
+
         st.subheader("📥 Export Results")
-        
         full_report = f"""# Research Report: {topic}
 
-## 🔍 Search Results
-{search_results}
+## Planner Tasks
+{chr(10).join(f'{index}. {task}' for index, task in enumerate(result.get('plan', []), start=1))}
 
----
+## Research Sources
+{chr(10).join(f'- [{source.get("title", "Untitled Source")}]({source.get("url", "#")})\n  {source.get("snippet", "")}' for source in result.get('sources_summary', []))}
 
-## 📄 Extracted Content
-{scraped_content}
+## Final Report
+{result.get('report', '')}
 
----
+## Fact Verification
+{json.dumps(result.get('fact_check', {}), indent=2)}
 
-## 📝 Generated Report
-{report}
+## Critic Feedback
+{result.get('critic', '')}
 
----
-
-## ✅ Quality Evaluation
-{feedback}
+## LLM Evaluation
+{json.dumps(result.get('evaluation', {}), indent=2)}
 
 ---
 
 *Generated by Multi-Agent AI Research System*
 *Report Date: {time.strftime('%Y-%m-%d %H:%M:%S')}*
 """
-        
+
         col1, col2 = st.columns(2)
-        
         with col1:
             st.download_button(
                 label="📥 Download as Markdown",
@@ -362,7 +328,6 @@ if run_button and topic:
                 mime="text/markdown",
                 use_container_width=True
             )
-        
         with col2:
             st.download_button(
                 label="📄 Download as Text",
@@ -371,27 +336,7 @@ if run_button and topic:
                 mime="text/plain",
                 use_container_width=True
             )
-        
-        # Show stats
-        st.divider()
-        st.subheader("📊 Research Summary")
-        
-        metrics_col1, metrics_col2, metrics_col3, metrics_col4 = st.columns(4)
-        
-        with metrics_col1:
-            st.metric("Report Quality", f"{score}/10", help="Quality score from critic agent")
-        
-        with metrics_col2:
-            search_count = search_results.count("Title:")
-            st.metric("Sources Found", search_count, help="Number of web sources")
-        
-        with metrics_col3:
-            report_length = len(report.split())
-            st.metric("Words in Report", report_length, help="Total words in generated report")
-        
-        with metrics_col4:
-            st.metric("Topics", topic.count(" ") + 1, help="Number of topics covered")
-    
+
     except Exception as e:
         st.error(f"❌ An error occurred: {str(e)}")
         st.info("Please check your API keys in the .env file and try again.")

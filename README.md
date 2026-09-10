@@ -25,11 +25,22 @@ A powerful AI-driven research platform that automatically searches the web, extr
 
 This is an **Intelligent Research Assistant** that uses multiple AI agents working together to help you research any topic automatically. Instead of manually searching Google, reading articles, and writing summaries, just tell it what you want to research, and it does everything for you!
 
-Think of it as having 4 smart robots:
-1. **The Searcher** - Finds relevant information online
-2. **The Reader** - Reads and understands the content
-3. **The Writer** - Creates a well-structured report
-4. **The Critic** - Reviews the report and gives feedback
+The project has been upgraded into a stronger **multi-agent AI / generative AI interview project** while preserving the original workflow. It now includes:
+
+- A **Planner / Coordinator Agent** that decomposes the research task
+- Parallel search and reader execution for faster research
+- A **Fact Checker / Verification Agent** for claim validation
+- A **Writer Agent** that generates citation-aware reports
+- A **Critic Agent** plus an **LLM Evaluator** for quality scoring
+- Execution tracking, metrics, session memory, and exportable results
+
+Think of it as having 6 cooperative agents:
+1. **Planner / Coordinator** - Breaks the query into research tasks and orchestrates the workflow
+2. **Search Agent** - Finds recent and relevant sources
+3. **Reader Agent** - Scrapes and cleans web pages
+4. **Writer Agent** - Produces the structured report with citations
+5. **Fact Checker** - Verifies claims against the gathered sources
+6. **Critic + Evaluator** - Reviews quality and provides structured scoring
 
 ---
 

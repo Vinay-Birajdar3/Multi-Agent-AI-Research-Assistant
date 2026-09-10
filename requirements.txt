@@ -17,3 +17,4 @@ html5lib>=1.1
 python-dotenv>=1.0.0
 aiohttp>=3.9.0
 streamlit>=1.28.0
+pytest>=8.0.0

@@ -32,6 +32,7 @@ The project has been upgraded into a stronger **multi-agent AI / generative AI i
 - A **Fact Checker / Verification Agent** for claim validation
 - A **Writer Agent** that generates citation-aware reports
 - A **Critic Agent** plus an **LLM Evaluator** for quality scoring
+- **LangChain callback-based token and estimated cost monitoring**
 - Execution tracking, metrics, session memory, and exportable results
 
 Think of it as having 6 cooperative agents:
@@ -49,8 +50,9 @@ Think of it as having 6 cooperative agents:
 ✨ **Automated Research Pipeline**
 - Searches for reliable information automatically
 - Extracts content from multiple sources
-- Generates professional reports
-- Evaluates report quality
+- Generates professional reports with citations
+- Validates claims and evaluates report quality
+- Tracks token usage and estimated cost through LangChain callbacks
 
 🎨 **Beautiful Web Interface**
 - Modern, user-friendly dashboard
@@ -73,55 +75,68 @@ Think of it as having 6 cooperative agents:
 
 ## How It Works
 
-### The 4-Step Process
+### The End-to-End Multi-Agent Workflow
 
 ```
-1. SEARCH PHASE
+1. PLAN PHASE
    ↓
-   AI searches the web and finds 5 reliable sources
+   Planner breaks the topic into parallelizable research tasks
    ↓
-2. READ PHASE
+2. SEARCH PHASE
    ↓
-   AI reads and extracts important information from sources
+   Search agent finds relevant sources across the web
    ↓
-3. WRITE PHASE
+3. READ PHASE
    ↓
-   AI writes a complete, well-structured report
+   Reader agent scrapes and cleans the best sources
    ↓
-4. EVALUATE PHASE
+4. WRITE PHASE
    ↓
-   AI reviews the report and gives quality feedback
+   Writer generates a citation-aware research report
+   ↓
+5. VERIFY PHASE
+   ↓
+   Fact checker validates claims against gathered evidence
+   ↓
+6. EVALUATE PHASE
+   ↓
+   Critic + evaluator score quality and provide recommendations
    ↓
    FINAL REPORT READY FOR DOWNLOAD
 ```
 
 ### What Happens in Each Step
 
-**Step 1: Search Agent** 🔍
+**Step 1: Planner / Coordinator** 🧭
 - Takes your research topic
+- Breaks it into multiple parallelizable sub-questions
+- Creates a structured execution plan
+
+**Step 2: Search Agent** 🔍
 - Searches across the internet
-- Finds 5 most relevant and reliable sources
-- Returns titles, URLs, and snippets
+- Finds relevant and recent sources
+- Returns titles, URLs, snippets, and search batches
 
-**Step 2: Reader Agent** 📖
+**Step 3: Reader Agent** 📖
 - Takes the search results
-- Picks the best source to read
-- Extracts the main content from the webpage
-- Cleans up unnecessary information (ads, navigation, etc.)
-- Returns clean, readable text
+- Scrapes and cleans the top sources
+- Extracts meaningful content for grounded writing
 
-**Step 3: Writer Chain** ✍️
-- Combines search results and extracted content
-- Creates a professional research report
-- Includes: introduction, key findings, conclusion, sources
-- Uses proper formatting and structure
+**Step 4: Writer Agent** ✍️
+- Combines research findings into a detailed report
+- Adds citation markers like [1], [2], [3]
+- Produces a professional, structured document
 
-**Step 4: Critic Chain** ⭐
-- Reviews the generated report
-- Provides quality score (out of 10)
-- Identifies strengths
-- Suggests improvements
-- Gives final verdict
+**Step 5: Fact Checker** ✅
+- Verifies major claims against the source material
+- Flags unsupported or partially supported statements
+- Supports revision loops for stronger accuracy
+
+**Step 6: Critic + Evaluator** ⭐
+- Reviews the final report
+- Scores quality on accuracy, relevance, completeness, and grounding
+- Provides a summary and improvement feedback
+- Tracks token consumption and cost through callback metrics
 
 ---
 
@@ -354,11 +369,14 @@ Enter a research topic : Renewable Energy
 Multi-Agent-AI-Research-Assistant/
 │
 ├── app.py                 # Main Streamlit web application
-├── agents.py              # AI agents definition (Search, Reader, Writer, Critic)
-├── tools.py               # Tools for web search and scraping
-├── pipeline.py            # Main research pipeline orchestration
+├── agents.py              # AI agent definitions and LLM setup
+├── workflow.py            # Orchestration, metrics, evaluation, and callback tracking
+├── tool.py                # Web search and scraping helpers
+├── pipeline.py            # Simple CLI-oriented pipeline entry point
 ├── requirements.txt       # Python dependencies
 ├── .env                   # API keys (keep secret, don't share!)
+├── .env.example           # Example environment file
+├── tests/                 # Regression tests
 ├── .gitignore             # Files to ignore in git
 └── README.md              # This file
 
@@ -366,30 +384,35 @@ Multi-Agent-AI-Research-Assistant/
 
 ### File Descriptions
 
-**app.py** (400+ lines)
+**app.py**
 - Modern Streamlit UI
 - Beautiful layout with gradients and animations
 - Handles user input
-- Displays research results
+- Displays planner, source, report, verification, evaluator, and critic outputs
 - Manages file downloads
-- Shows progress tracking
+- Shows progress tracking and metrics
 
-**agents.py** (100+ lines)
-- Defines Search Agent (web search)
-- Defines Reader Agent (content extraction)
-- Defines Writer Chain (report writing)
-- Defines Critic Chain (evaluation)
-- Configures Groq LLM
+**agents.py**
+- Defines the Planner, Search, Reader, Writer, and Critic setup
+- Configures Groq LLM access
+- Builds callback-aware agent runners
 
-**tools.py** (50+ lines)
-- `web_search()` function - Searches web via Tavily API
-- `scrape_url()` function - Extracts content from webpages
+**workflow.py**
+- Orchestrates the full research workflow
+- Runs parallel search and scraping
+- Handles fact-check, revision, evaluation, and execution logging
+- Tracks tokens and estimated cost with LangChain callbacks
+
+**tool.py**
+- `search_web()` function - Performs web search via Tavily API
+- `scrape_webpage()` function - Extracts content from webpages
 - Error handling for API failures
 
-**pipeline.py** (50+ lines)
-- Orchestrates 4-step process
-- Combines agent outputs
-- Main entry point for CLI usage
+**pipeline.py**
+- Contains a simpler CLI-style entry point for direct execution
+
+**tests/**
+- Includes regression validation for the workflow
 
 **requirements.txt**
 - Lists all Python packages needed

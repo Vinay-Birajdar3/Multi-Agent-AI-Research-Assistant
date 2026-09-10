@@ -151,10 +151,12 @@ with st.sidebar:
     # Information Box
     st.info("""
     **How it works:**
-    1. **Search**: Finds recent web sources
-    2. **Read**: Scrapes and extracts content
-    3. **Write**: Generates structured reports
-    4. **Evaluate**: Provides quality feedback
+    1. **Planner**: Breaks the task into research subtasks
+    2. **Search + Reader**: Finds and extracts reliable content
+    3. **Writer**: Produces a citation-aware report
+    4. **Fact Checker**: Validates claims against sources
+    5. **Evaluator + Critic**: Scores quality and gives feedback
+    6. **Token Monitoring**: Tracks usage and cost via LangChain callbacks
     """)
     
     st.divider()
@@ -171,13 +173,15 @@ with st.sidebar:
     
     # Stats
     st.subheader("📊 About This System")
-    col1, col2, col3 = st.columns(3)
+    col1, col2, col3, col4 = st.columns(4)
     with col1:
-        st.metric("Agents", "4", help="Number of AI agents")
+        st.metric("Agents", "6", help="Planner, Search, Reader, Writer, Fact Checker, Critic/Evaluator")
     with col2:
         st.metric("Tools", "2", help="Web search & scraping")
     with col3:
         st.metric("LLM", "Groq", help="Language model")
+    with col4:
+        st.metric("Tracking", "Callbacks", help="LangChain callback-based token and cost monitoring")
 
 # ============================================================================
 # MAIN CONTENT AREA

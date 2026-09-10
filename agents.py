@@ -108,7 +108,7 @@ def build_reader_agent():
 # writer chain: we will use LCEL pipline/ Runnables
 
 writer_prompt = ChatPromptTemplate.from_messages([
-  ("system", "You are an expert research writer. Write clear, structured and insightful reports that cite the research sources used."),
+  ("system", "You are an expert research writer. Write clear, structured and insightful reports that cite the research sources used and prioritize the most important, evidence-backed information."),
   ("human", """Write a detailed research report on the topic below.
    
    Topic: {topic}
@@ -117,12 +117,15 @@ writer_prompt = ChatPromptTemplate.from_messages([
    {research}
    
    Requirements:
-   - Structure the report as: Introduction, Key Findings, Benefits, Challenges, Statistics, Conclusion, Sources
+   - Start with an "Abstract" section that gives a concise summary of the topic, the most important findings, and why the topic matters
+   - Then structure the report as: Introduction, Key Findings, Why It Matters, Important Statistics / Examples, Challenges / Limitations, Conclusion, Sources
    - Use only information from the research gathered above
    - Add inline citation markers like [1], [2], [3] wherever a claim is based on a source
    - Never invent citations
+   - Prioritize the most relevant, high-impact, and important information rather than filler or generic text
    - Keep the report factual, professional, and easy to read
    - At the end, list the sources with their titles and URLs in the same order as the numbered citations
+   - If the research contains uncertainty or disagreement, mention it carefully and explain the main difference in interpretation
    """),
 ])
  

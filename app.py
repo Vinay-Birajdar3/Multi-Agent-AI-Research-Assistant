@@ -26,7 +26,7 @@ st.markdown("""
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
         text-align: center;
-        margin-bottom: 1rem;
+        margin-bottom: 0.6rem;
         animation: fadeIn 0.5s;
     }
     
@@ -34,7 +34,12 @@ st.markdown("""
         text-align: center;
         color: #666;
         font-size: 1.1rem;
-        margin-bottom: 2rem;
+        margin-bottom: 1.25rem;
+    }
+
+    .block-container {
+        padding-top: 1.2rem;
+        padding-bottom: 1.5rem;
     }
     
     .step-container {
@@ -107,6 +112,131 @@ st.markdown("""
         margin: 0.3rem 0.3rem 0.3rem 0;
         word-break: break-word;
     }
+
+    .metric-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 0.9rem 1rem;
+        box-shadow: 0 4px 10px rgba(15, 23, 42, 0.04);
+        min-height: 110px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        margin-bottom: 0.75rem;
+    }
+
+    .metric-label {
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #64748b;
+        margin-bottom: 0.35rem;
+    }
+
+    .metric-value {
+        font-size: 1.45rem;
+        line-height: 1.2;
+        font-weight: 700;
+        color: #1f2937;
+    }
+
+    .metric-caption {
+        margin-top: 0.35rem;
+        font-size: 0.78rem;
+        color: #475569;
+    }
+
+    .sidebar-summary {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 0.85rem 0.9rem;
+        margin-top: 0.5rem;
+    }
+
+    .sidebar-summary h4 {
+        margin: 0 0 0.5rem 0;
+        font-size: 0.9rem;
+        color: #334155;
+    }
+
+    .sidebar-summary ul {
+        margin: 0;
+        padding-left: 1rem;
+        color: #475569;
+        font-size: 0.82rem;
+        line-height: 1.5;
+    }
+
+    .overview-banner {
+        background: linear-gradient(135deg, #eef4ff 0%, #f8fafc 100%);
+        border: 1px solid #dbeafe;
+        border-radius: 12px;
+        padding: 0.9rem 1rem;
+        margin-bottom: 0.8rem;
+    }
+
+    .overview-banner-title {
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #475569;
+        margin-bottom: 0.35rem;
+    }
+
+    .overview-banner-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(120px, 1fr));
+        gap: 0.75rem;
+        margin-top: 0.5rem;
+    }
+
+    .overview-pill {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 0.45rem 0.6rem;
+    }
+
+    .overview-pill-label {
+        color: #64748b;
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+
+    .overview-pill-value {
+        margin-top: 0.2rem;
+        color: #0f172a;
+        font-size: 0.95rem;
+        font-weight: 700;
+    }
+
+    .source-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 0.85rem 0.9rem;
+        margin-bottom: 0.5rem;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+    }
+
+    .source-card-title {
+        font-size: 1rem;
+        font-weight: 700;
+        color: #0f172a;
+        margin-bottom: 0.25rem;
+    }
+
+    .source-card-snippet {
+        color: #475569;
+        font-size: 0.86rem;
+        line-height: 1.5;
+    }
     
     @keyframes fadeIn {
         from { opacity: 0; transform: translateY(-10px); }
@@ -114,6 +244,36 @@ st.markdown("""
     }
 </style>
 """, unsafe_allow_html=True)
+
+def render_metric_card(label: str, value: str, caption: str = ""):
+    caption_html = f'<div class="metric-caption">{caption}</div>' if caption else ""
+    st.markdown(
+        f"""
+        <div class="metric-card">
+            <div class="metric-label">{label}</div>
+            <div class="metric-value">{value}</div>
+            {caption_html}
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_source_card(source: dict):
+    title = source.get("title", "Untitled Source")
+    url = source.get("url", "#")
+    snippet = source.get("snippet", "")
+    st.markdown(
+        f"""
+        <div class="source-card">
+            <div class="source-card-title"><a href="{url}" target="_blank" rel="noopener noreferrer">{title}</a></div>
+            <div class="url-badge">{url}</div>
+            <div class="source-card-snippet">{snippet}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
 
 # ============================================================================
 # HEADER
@@ -158,6 +318,21 @@ with st.sidebar:
     5. **Evaluator + Critic**: Scores quality and gives feedback
     6. **Token Monitoring**: Tracks usage and cost via LangChain callbacks
     """)
+
+    st.markdown(
+        """
+        <div class="sidebar-summary">
+            <h4>Project Highlights</h4>
+            <ul>
+                <li>Multi-agent orchestration</li>
+                <li>Search, scrape, and write pipeline</li>
+                <li>Fact verification and quality scoring</li>
+                <li>Token and cost tracking</li>
+            </ul>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
     
     st.divider()
     
@@ -207,6 +382,37 @@ if run_button and topic:
         progress_bar.progress(100)
         status_text.success("✨ Research workflow completed successfully!")
 
+        metrics = result.get("metrics", {})
+        evaluation = result.get("evaluation") or {}
+        overall_quality = evaluation.get("Overall Quality", 0.0)
+
+        st.markdown(
+            f"""
+            <div class="overview-banner">
+                <div class="overview-banner-title">Results Overview</div>
+                <div class="overview-banner-grid">
+                    <div class="overview-pill">
+                        <div class="overview-pill-label">Topic</div>
+                        <div class="overview-pill-value">{topic}</div>
+                    </div>
+                    <div class="overview-pill">
+                        <div class="overview-pill-label">Sources</div>
+                        <div class="overview-pill-value">{len(result.get('sources_summary', []))}</div>
+                    </div>
+                    <div class="overview-pill">
+                        <div class="overview-pill-label">Tokens</div>
+                        <div class="overview-pill-value">{metrics.get('total_tokens', 0)}</div>
+                    </div>
+                    <div class="overview-pill">
+                        <div class="overview-pill-label">Quality</div>
+                        <div class="overview-pill-value">{overall_quality:.1f}/10</div>
+                    </div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
         st.subheader("🧭 Planner / Coordinator Agent")
         if result.get("plan"):
             for index, task in enumerate(result["plan"], start=1):
@@ -227,13 +433,13 @@ if run_button and topic:
         metrics = result.get("metrics", {})
         metrics_col1, metrics_col2, metrics_col3, metrics_col4 = st.columns(4)
         with metrics_col1:
-            st.metric("LLM Calls", metrics.get("llm_calls", 0), help="Total LLM invocations across agents")
+            render_metric_card("LLM Calls", str(metrics.get("llm_calls", 0)), "Total LLM invocations across agents")
         with metrics_col2:
-            st.metric("Total Tokens", metrics.get("total_tokens", 0), help="Total tokens consumed")
+            render_metric_card("Total Tokens", str(metrics.get("total_tokens", 0)), "Total tokens consumed")
         with metrics_col3:
-            st.metric("Est. Cost", f"${metrics.get('estimated_cost', 0.0):.6f}", help="Approximate token-based cost")
+            render_metric_card("Est. Cost", f"${metrics.get('estimated_cost', 0.0):.6f}", "Approximate token-based cost")
         with metrics_col4:
-            st.metric("Research Time", f"{metrics.get('total_research_time', 0.0)}s", help="End-to-end workflow duration")
+            render_metric_card("Research Time", f"{metrics.get('total_research_time', 0.0)}s", "End-to-end workflow duration")
 
         st.divider()
 
@@ -241,10 +447,7 @@ if run_button and topic:
         sources = result.get("sources_summary", [])
         if sources:
             for source in sources:
-                st.markdown(
-                    f"- [{source.get('title', 'Untitled Source')}]({source.get('url', '#')})\n  {source.get('snippet', '')}",
-                    unsafe_allow_html=False
-                )
+                render_source_card(source)
         else:
             st.info("No sources were returned.")
 
@@ -283,7 +486,7 @@ if run_button and topic:
             for idx, (score_name, label) in enumerate(score_map.items()):
                 with eval_cols[idx]:
                     score_value = evaluation.get(score_name, 0.0)
-                    st.metric(label, f"{score_value:.1f}/10")
+                    render_metric_card(label, f"{score_value:.1f}/10", "report dimension")
 
             summary = evaluation.get("summary", "")
             if summary:

@@ -102,12 +102,12 @@ writer_prompt = ChatPromptTemplate.from_messages([
    {research}
 
    Requirements:
-   - Keep the brief between 450 and 650 words.
+  - Keep the brief between 800 and 1,000 words, prioritizing useful evidence over filler.
    - Use exactly these headings: In Brief, Key Findings, Evidence and Context, Limitations, Sources.
-   - Make "In Brief" one clear paragraph of 60-90 words that answers the research question directly.
-   - Put 3-5 specific, non-redundant findings under "Key Findings".
-   - Explain the strongest supporting evidence and relevant context under "Evidence and Context".
-   - State material uncertainty, conflicting evidence, and research gaps under "Limitations".
+  - Make "In Brief" one direct paragraph of 100-130 words that answers the research question.
+  - Put 5-7 specific findings under "Key Findings"; explain what happened, where, and when where the sources support it.
+  - In "Evidence and Context", compare findings across sources and include relevant quantities, dates, and concrete examples.
+  - State material uncertainty, conflicting evidence, and research gaps under "Limitations".
    - Use only information from the research gathered above.
    - Add inline citation markers like [1], [2], [3] wherever a claim is based on a source.
    - Never invent citations.

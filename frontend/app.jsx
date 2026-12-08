@@ -10,6 +10,7 @@ const tabs = [
   { id: "report", label: "The brief", icon: "file-text" },
   { id: "sources", label: "Sources", icon: "library" },
   { id: "verification", label: "Verification", icon: "badge-check" },
+  { id: "evaluation", label: "Evaluation", icon: "clipboard-check" },
 ];
 
 function Icon({ name, size = 17 }) {
@@ -178,6 +179,35 @@ function App() {
     ["Plan coverage", evaluation["Plan Coverage"]],
     ["Section coverage", evaluation["Section Coverage"]],
   ];
+  const signals = evaluation.signals || {};
+  const claimSignals = signals.claims || {};
+  const citationSignals = signals.citations || {};
+  const planSignals = signals.plan || {};
+  const sectionSignals = signals.sections || {};
+  const evaluationDetails = [
+    {
+      label: "Claim support",
+      score: evaluation["Claim Support"],
+      detail: claimSignals.total
+        ? `${claimSignals.supported || 0} supported, ${claimSignals["partially supported"] || 0} partially supported, ${claimSignals.unsupported || 0} unsupported.`
+        : "No structured claim labels were returned by the fact checker.",
+    },
+    {
+      label: "Citation integrity",
+      score: evaluation["Citation Integrity"],
+      detail: `${citationSignals.valid || 0} of ${citationSignals.total || 0} inline citations resolve to ${citationSignals.sources || 0} gathered sources.`,
+    },
+    {
+      label: "Plan coverage",
+      score: evaluation["Plan Coverage"],
+      detail: `${planSignals.covered || 0} of ${planSignals.total || 0} planned research questions have matching terms in the report.`,
+    },
+    {
+      label: "Section coverage",
+      score: evaluation["Section Coverage"],
+      detail: `${sectionSignals.present?.length || 0} of ${sectionSignals.total || 0} required brief sections were detected.`,
+    },
+  ];
 
   return (
     <div className="app-shell">
@@ -282,6 +312,13 @@ function App() {
               {activeTab === "sources" && <div className="sources-view"><div className="tab-intro"><span className="section-index">02</span><div><h2>Source ledger</h2><p>Material gathered for this brief. Open any source to inspect it directly.</p></div></div>{result.sources_summary?.length ? <div className="source-list">{result.sources_summary.map((source, index) => <a className="source-row" href={source.url} target="_blank" rel="noreferrer" key={`${source.url}-${index}`}><span className="source-number">{String(index + 1).padStart(2, "0")}</span><div className="source-copy"><strong>{source.title || "Untitled source"}</strong><p>{source.snippet || "No preview available."}</p><span>{source.url}</span></div><Icon name="arrow-up-right" size={17} /></a>)}</div> : <p className="empty-state">No sources were returned for this research run.</p>}</div>}
 
               {activeTab === "verification" && <div className="verification-view"><div className="tab-intro"><span className="section-index">03</span><div><h2>Claim check</h2><p>{result.fact_check?.overall_verdict || "No overall verdict was returned."}</p></div></div>{result.fact_check?.claims?.length ? <div className="claim-list">{result.fact_check.claims.map((claim, index) => <article className="claim-row" key={index}><div className="claim-status"><span className={`verdict verdict-${(claim.status || "unknown").toLowerCase().replaceAll(" ", "-")}`}>{claim.status || "Unrated"}</span><span>CLAIM {String(index + 1).padStart(2, "0")}</span></div><h3>{claim.claim}</h3><p>{claim.notes || "No additional notes."}</p>{claim.evidence?.length > 0 && <div className="claim-evidence">EVIDENCE: {claim.evidence.join(" / ")}</div>}</article>)}</div> : <p className="empty-state">No claim-level verification was returned.</p>}{result.fact_check?.unsupported_claims?.length > 0 && <div className="unsupported-note"><strong>Needs another look</strong>{result.fact_check.unsupported_claims.map((claim, index) => <p key={index}>{claim}</p>)}</div>}</div>}
+
+              {activeTab === "evaluation" && <div className="evaluation-view">
+                <div className="tab-intro"><span className="section-index">04</span><div><h2>Evaluation details</h2><p>{evaluation.summary || "No evaluation summary was returned."}</p></div></div>
+                <div className="evaluation-grid">{evaluationDetails.map((item) => <article className="evaluation-card" key={item.label}><div className="evaluation-card-head"><span>{item.label}</span><strong>{formatScore(item.score)}{item.score != null && <small> / 10</small>}</strong></div><p>{item.detail}</p><div className="evaluation-meter"><span style={{ width: item.score == null ? "0%" : `${Math.max(0, Math.min(10, Number(item.score))) * 10}%` }} /></div></article>)}</div>
+                <div className="evaluation-total"><span>COMPOSITE QUALITY INDEX</span><strong>{formatScore(evaluation["Overall Quality"])}{evaluation["Overall Quality"] != null && <small> / 10</small>}</strong><p>Mean of the available evidence signals above. A missing signal is excluded rather than treated as zero.</p></div>
+                <div className="evaluation-method-card"><Icon name="badge-info" size={17} /><div><strong>How to read these scores</strong><p>{evaluation.methodology || "Scores are unavailable until evidence is collected."}</p></div></div>
+              </div>}
 
               <footer className="results-footer"><span>FIELDWORK / RESEARCH STUDIO</span><span>{result.execution_log?.length || 0} AGENT EVENTS <i>/</i> {formatNumber(result.metrics?.total_tokens)} TOKENS</span></footer>
             </section>

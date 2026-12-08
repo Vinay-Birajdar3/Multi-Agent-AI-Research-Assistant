@@ -577,7 +577,7 @@ $env:PORT=8001; python server.py
 
 ```
 1. React sends the research question to `server.py`
-2. The planner creates three focused search queries
+2. The planner creates four focused search queries
 3. Tavily searches in parallel and the reader extracts up to four sources
 4. The writer produces a concise, citation-aware brief
 5. The fact checker validates claims and can request one revision

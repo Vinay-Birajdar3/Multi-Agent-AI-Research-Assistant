@@ -17,7 +17,7 @@ You are the Planner / Coordinator Agent for a multi-agent research system.
 Your job is to create a practical execution plan for the user's research query.
 
 Guidelines:
-1. Break the query into exactly 3 independent research tasks.
+1. Break the query into exactly 4 independent research tasks.
 2. Each task should be a short, specific research sub-question.
 3. Prefer tasks that can be executed in parallel.
 4. Include a mix of recent information, applications, benefits, challenges, statistics, and policy/regulatory topics when relevant.
@@ -414,7 +414,7 @@ def _run_writer_with_context(topic: str, research: str, state: Dict[str, Any], f
 
 
 def _search_task(query: str) -> List[Dict[str, Any]]:
-    return search_web(query, max_results=4)
+    return search_web(query, max_results=5)
 
 
 def _scrape_task(url: str) -> Dict[str, Any]:
@@ -440,7 +440,7 @@ def _build_research_context(sources: List[Dict[str, Any]], scraped_content: List
         url = source.get("url", "")
         matching = next((item for item in scraped_content if item.get("url") == url), None)
         text = matching.get("text", "") if matching else ""
-        parts.append(f"Source: {source.get('title', 'Untitled')}\nURL: {url}\nSnippet: {source.get('content', '')}\nScraped content: {text[:1500]}\n")
+        parts.append(f"Source: {source.get('title', 'Untitled')}\nURL: {url}\nSnippet: {source.get('content', '')}\nScraped content: {text[:2500]}\n")
     return "\n--------\n".join(parts)
 
 
@@ -502,8 +502,9 @@ def run_research_pipeline(topic: str, session_context: Optional[List[str]] = Non
     state["plan"] = _extract_plan(planner_text)
     if not state["plan"]:
         state["plan"] = [
-            f"Find recent evidence about {topic}",
-            f"Find major applications and outcomes of {topic}",
+            f"Find recent developments and evidence about {topic}",
+            f"Find major applications, outcomes, and examples of {topic}",
+            f"Find statistics and strongest supporting evidence for {topic}",
             f"Find limitations, risks, and open questions about {topic}",
         ]
 
@@ -513,14 +514,14 @@ def run_research_pipeline(topic: str, session_context: Optional[List[str]] = Non
     search_start = time.time()
     state["metrics"]["agent_executions"] += 1
 
-    with ThreadPoolExecutor(max_workers=min(3, len(parallel_search_queries) or 1)) as executor:
+    with ThreadPoolExecutor(max_workers=min(4, len(parallel_search_queries) or 1)) as executor:
         search_batches = list(executor.map(_search_task, parallel_search_queries))
 
     state["search_results"] = search_batches
-    state["sources"] = _merge_sources(search_batches)[:8]
+    state["sources"] = _merge_sources(search_batches)[:10]
     _append_execution(state, "Search Agent", "completed", None, search_start, time.time())
 
-    top_sources = state["sources"][:4]
+    top_sources = state["sources"][:6]
     reader_jobs = [source.get("url") for source in top_sources if source.get("url")]
     scraped_results: List[Dict[str, Any]] = []
 

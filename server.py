@@ -1,4 +1,5 @@
 import json
+import hmac
 import os
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -7,6 +8,7 @@ from urllib.parse import urlsplit
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
 MAX_BODY_SIZE = 32_000
+APP_PASSWORD = os.environ.get("APP_PASSWORD", "")
 
 
 class ResearchRequestHandler(SimpleHTTPRequestHandler):
@@ -15,13 +17,16 @@ class ResearchRequestHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         if urlsplit(self.path).path == "/api/health":
-            self._send_json(200, {"status": "ok"})
+            self._send_json(200, {"status": "ok", "auth_required": bool(APP_PASSWORD)})
             return
         super().do_GET()
 
     def do_POST(self):
         if urlsplit(self.path).path != "/api/research":
             self.send_error(404)
+            return
+        if APP_PASSWORD and not self._is_authorized():
+            self._send_json(401, {"error": "Enter the app access password to run research."})
             return
 
         try:
@@ -69,6 +74,14 @@ class ResearchRequestHandler(SimpleHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(body)
+
+    def _is_authorized(self):
+        scheme, separator, token = self.headers.get("Authorization", "").partition(" ")
+        return bool(
+            separator
+            and scheme.lower() == "bearer"
+            and hmac.compare_digest(token, APP_PASSWORD)
+        )
 
 
 if __name__ == "__main__":

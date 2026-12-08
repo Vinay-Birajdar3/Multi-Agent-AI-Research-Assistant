@@ -71,6 +71,10 @@ button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px sol
 .research-form textarea { width: 100%; min-height: 103px; resize: vertical; padding: 18px 20px 12px; color: #26352c; background: transparent; border: 0; outline: 0; font: 15px/1.55 var(--serif); }
 .research-form textarea::placeholder { color: #a0a69c; }
 .research-form textarea:focus-visible { outline: 0; }
+.access-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 19px; border-top: 1px solid #edf0e9; background: #fbfbf6; }
+.access-row > span { display: inline-flex; align-items: center; gap: 7px; color: #7d897d; font: 8px var(--mono); letter-spacing: .05em; }
+.access-row input { width: min(320px, 60%); padding: 8px 10px; border: 1px solid #dce1d7; background: #fffefa; color: #26352c; font-size: 11px; }
+.access-row input::placeholder { color: #a0a69c; }
 .form-footer { min-height: 49px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #edf0e9; padding: 7px 10px 7px 19px; }
 .form-hint { display: flex; align-items: center; gap: 7px; color: #99a096; font: 8px var(--mono); }
 .run-button { min-height: 35px; display: inline-flex; align-items: center; justify-content: center; gap: 12px; padding: 0 15px; border: 0; color: #20342a; background: var(--lime); cursor: pointer; font-size: 11px; font-weight: 700; transition: background .2s, transform .2s; }
@@ -226,6 +230,8 @@ button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px sol
   .feature-caption { right: 12px; left: 12px; font-size: 7px; }
   .section-heading h2 { font-size: 21px; }
   .research-form textarea { min-height: 95px; padding-right: 14px; padding-left: 14px; font-size: 14px; }
+  .access-row { align-items: stretch; flex-direction: column; gap: 7px; padding: 10px 12px; }
+  .access-row input { width: 100%; }
   .form-footer { padding-left: 12px; }
   .form-hint { font-size: 7px; }
   .run-button { gap: 6px; padding: 0 9px; font-size: 9px; }

@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+import server
 from server import ResearchRequestHandler
 
 
@@ -24,11 +25,14 @@ class TestResearchServer:
         cls.httpd.server_close()
         cls.thread.join(timeout=2)
 
-    def post_json(self, payload):
+    def post_json(self, payload, password=None):
+        headers = {"Content-Type": "application/json"}
+        if password is not None:
+            headers["Authorization"] = f"Bearer {password}"
         request = Request(
             f"{self.base_url}/api/research",
             data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
+            headers=headers,
             method="POST",
         )
         try:
@@ -49,15 +53,22 @@ class TestResearchServer:
         assert status == 400
         assert response["error"] == "Research question must be text."
 
+    def test_research_requires_render_password_when_configured(self):
+        with patch.object(server, "APP_PASSWORD", "test-password"):
+            status, response = self.post_json({"topic": "Study topic"})
+
+        assert status == 401
+        assert "access password" in response["error"]
+
     def test_research_delegates_to_existing_workflow(self):
         run_pipeline = Mock(return_value={"topic": "Study topic"})
         workflow = SimpleNamespace(run_research_pipeline=run_pipeline)
 
-        with patch.dict(sys.modules, {"workflow": workflow}):
+        with patch.object(server, "APP_PASSWORD", "test-password"), patch.dict(sys.modules, {"workflow": workflow}):
             status, response = self.post_json({
                 "topic": " Study topic ",
                 "session_context": ["previous topic", 5],
-            })
+            }, password="test-password")
 
         assert status == 200
         assert response == {"topic": "Study topic"}

@@ -1,4 +1,4 @@
-const { useState } = React;
+const { useEffect, useState } = React;
 
 const starterQuestions = [
   "How are cities redesigning for extreme heat?",
@@ -99,6 +99,19 @@ function App() {
   const [activeTab, setActiveTab] = useState("report");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [authRequired, setAuthRequired] = useState(false);
+  const [appPassword, setAppPassword] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/health")
+      .then((response) => response.json())
+      .then((health) => {
+        if (active) setAuthRequired(Boolean(health.auth_required));
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   async function runResearch(event) {
     event.preventDefault();
@@ -108,16 +121,20 @@ function App() {
     setLoading(true);
     setError("");
     try {
+      const headers = { "Content-Type": "application/json" };
+      if (authRequired && appPassword) headers.Authorization = `Bearer ${appPassword}`;
       const response = await fetch("/api/research", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({
           topic: question,
           session_context: history.map((item) => `Completed research on: ${item.topic}`),
         }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "The research run could not be completed.");
+      if (!response.ok) {
+        throw new Error(response.status === 401 ? "That app access password was not accepted." : data.error || "The research run could not be completed.");
+      }
 
       setResult(data);
       setActiveTab("report");
@@ -266,6 +283,7 @@ function App() {
                     onKeyDown={(event) => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) runResearch(event); }}
                     rows={3}
                   />
+                  {authRequired && <label className="access-row" htmlFor="app-password"><span><Icon name="key-round" size={14} /> APP ACCESS PASSWORD</span><input id="app-password" type="password" autoComplete="current-password" value={appPassword} onChange={(event) => setAppPassword(event.target.value)} placeholder="Set in your Render environment" /></label>}
                   <div className="form-footer"><span className="form-hint"><Icon name="corner-down-left" size={14} /> CTRL + ENTER TO RUN</span>
                     <button className="run-button" type="submit" disabled={loading || !topic.trim()}>
                       {loading ? <><span className="button-spinner" /> Working</> : <>Build research brief <Icon name="arrow-up-right" size={16} /></>}

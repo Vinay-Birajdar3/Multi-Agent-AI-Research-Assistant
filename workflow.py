@@ -1,14 +1,13 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 import json
-import math
 import re
 import time
 from typing import Any, Dict, List, Optional
 
 from langchain_core.callbacks.base import BaseCallbackHandler
 
-from agents import build_planner_agent, llm, writer_chain, critic_chain
+from agents import build_planner_agent, llm, writer_chain
 from tool import search_web, scrape_webpage
 
 
@@ -18,7 +17,7 @@ You are the Planner / Coordinator Agent for a multi-agent research system.
 Your job is to create a practical execution plan for the user's research query.
 
 Guidelines:
-1. Break the query into 4-6 independent research tasks.
+1. Break the query into exactly 3 independent research tasks.
 2. Each task should be a short, specific research sub-question.
 3. Prefer tasks that can be executed in parallel.
 4. Include a mix of recent information, applications, benefits, challenges, statistics, and policy/regulatory topics when relevant.
@@ -89,37 +88,6 @@ Fact checker findings:
 
 Research sources:
 {sources}
-"""
-
-
-EVALUATION_PROMPT = """
-You are the LLM Evaluator for a multi-agent research workflow.
-
-Score the report on the following dimensions using a scale from 0 to 10:
-- Accuracy
-- Relevance
-- Completeness
-- Source Grounding
-- Overall Quality
-
-Return valid JSON only with this structure:
-{{
-  "Accuracy": 0.0,
-  "Relevance": 0.0,
-  "Completeness": 0.0,
-  "Source Grounding": 0.0,
-  "Overall Quality": 0.0,
-  "summary": "string"
-}}
-
-Topic:
-{topic}
-
-Report:
-{report}
-
-Fact verification summary:
-{fact_check}
 """
 
 
@@ -331,35 +299,99 @@ def _run_fact_checker(state: Dict[str, Any], report: str, sources: List[Dict[str
     return parsed
 
 
-def _run_evaluator(state: Dict[str, Any], topic: str, report: str, fact_check: Dict[str, Any]) -> Dict[str, Any]:
-    if llm is None:
-        return {
-            "Accuracy": 0.0,
-            "Relevance": 0.0,
-            "Completeness": 0.0,
-            "Source Grounding": 0.0,
-            "Overall Quality": 0.0,
-            "summary": "LLM evaluator unavailable."
-        }
+def _evaluation_tokens(text: str) -> set:
+    stop_words = {
+        "about", "after", "also", "among", "and", "are", "based", "both", "can",
+        "for", "from", "have", "into", "its", "more", "most", "than", "that",
+        "the", "their", "them", "then", "there", "these", "this", "through",
+        "using", "were", "what", "when", "where", "which", "with", "within",
+    }
+    return {
+        token for token in re.findall(r"[a-z0-9]+", (text or "").lower())
+        if len(token) > 2 and token not in stop_words
+    }
 
-    prompt = EVALUATION_PROMPT.format(
-        topic=topic,
-        report=report,
-        fact_check=json.dumps(fact_check, ensure_ascii=False),
+
+def _score_ratio(numerator: int, denominator: int) -> Optional[float]:
+    if denominator <= 0:
+        return None
+    return round(10 * numerator / denominator, 1)
+
+
+def _run_evaluator(topic: str, report: str, fact_check: Dict[str, Any], plan: List[str], sources: List[Dict[str, Any]]) -> Dict[str, Any]:
+    claims = fact_check.get("claims", []) if isinstance(fact_check, dict) else []
+    status_counts = {"supported": 0, "partially supported": 0, "unsupported": 0}
+    for claim in claims:
+        status = str(claim.get("status", "")).strip().lower()
+        if status in status_counts:
+            status_counts[status] += 1
+
+    claim_total = sum(status_counts.values())
+    claim_weight = status_counts["supported"] + status_counts["partially supported"] * 0.5
+    claim_score = round(10 * claim_weight / claim_total, 1) if claim_total else None
+
+    report_body = re.split(r"(?im)^\s*#{1,6}\s*sources\b", report or "", maxsplit=1)[0]
+    citation_numbers = [int(number) for number in re.findall(r"\[(\d+)\]", report_body)]
+    valid_citations = sum(1 for number in citation_numbers if 1 <= number <= len(sources))
+    citation_score = _score_ratio(valid_citations, len(citation_numbers))
+    if not citation_numbers and sources:
+        citation_score = 0.0
+
+    topic_terms = _evaluation_tokens(topic)
+    report_terms = _evaluation_tokens(report_body)
+    covered_tasks = 0
+    for task in plan:
+        task_terms = _evaluation_tokens(task) - topic_terms
+        if not task_terms:
+            task_terms = _evaluation_tokens(task)
+        matches = len(task_terms & report_terms)
+        minimum_matches = min(2, len(task_terms))
+        if task_terms and matches >= minimum_matches and matches / len(task_terms) >= 0.2:
+            covered_tasks += 1
+    plan_score = _score_ratio(covered_tasks, len(plan))
+
+    section_patterns = {
+        "In brief": r"(?im)^\s*#{1,6}\s*(?:in brief|executive brief|abstract)\b",
+        "Key findings": r"(?im)^\s*#{1,6}\s*key findings\b",
+        "Evidence and context": r"(?im)^\s*#{1,6}\s*evidence and context\b",
+        "Limitations": r"(?im)^\s*#{1,6}\s*(?:limitations|gaps and limitations)\b",
+    }
+    present_sections = [name for name, pattern in section_patterns.items() if re.search(pattern, report or "")]
+    section_score = _score_ratio(len(present_sections), len(section_patterns)) if report_body.strip() else None
+
+    dimensions = {
+        "Claim Support": claim_score,
+        "Citation Integrity": citation_score,
+        "Plan Coverage": plan_score,
+        "Section Coverage": section_score,
+    }
+    available_scores = [score for score in dimensions.values() if score is not None]
+    overall_score = round(sum(available_scores) / len(available_scores), 1) if available_scores else None
+
+    summary = (
+        f"{status_counts['supported']} of {claim_total} checked claims supported; "
+        f"{valid_citations} of {len(citation_numbers)} inline citations resolve; "
+        f"{covered_tasks} of {len(plan)} planned tasks covered; "
+        f"{len(present_sections)} of {len(section_patterns)} brief sections present."
+    )
+    methodology = (
+        "Deterministic evidence signals: claim support weights Supported=1, Partially Supported=0.5, "
+        "Unsupported=0; citation integrity checks that inline [n] references point to returned sources; "
+        "plan coverage uses keyword overlap; section coverage checks required headings. "
+        "These signals are reproducible but are not a guarantee of factual truth."
     )
 
-    tracker = UsageTrackingCallbackHandler()
-    response = llm.invoke(prompt, config={"callbacks": [tracker]})
-    _apply_callback_metrics(state, tracker)
-
-    parsed = _parse_json_block(_safe_text(response.content if hasattr(response, "content") else response))
-    return parsed or {
-        "Accuracy": 0.0,
-        "Relevance": 0.0,
-        "Completeness": 0.0,
-        "Source Grounding": 0.0,
-        "Overall Quality": 0.0,
-        "summary": _safe_text(response.content if hasattr(response, "content") else response),
+    return {
+        **dimensions,
+        "Overall Quality": overall_score,
+        "summary": summary,
+        "methodology": methodology,
+        "signals": {
+            "claims": {**status_counts, "total": claim_total},
+            "citations": {"valid": valid_citations, "total": len(citation_numbers), "sources": len(sources)},
+            "plan": {"covered": covered_tasks, "total": len(plan)},
+            "sections": {"present": present_sections, "total": len(section_patterns)},
+        },
     }
 
 
@@ -381,18 +413,8 @@ def _run_writer_with_context(topic: str, research: str, state: Dict[str, Any], f
     return _safe_text(response)
 
 
-def _run_critic(state: Dict[str, Any], report: str) -> str:
-    if critic_chain is None:
-        return "Critic is unavailable because the LLM provider is not configured."
-
-    tracker = UsageTrackingCallbackHandler()
-    response = critic_chain.invoke({"report": report}, config={"callbacks": [tracker]})
-    _apply_callback_metrics(state, tracker)
-    return _safe_text(response)
-
-
 def _search_task(query: str) -> List[Dict[str, Any]]:
-    return search_web(query, max_results=5)
+    return search_web(query, max_results=4)
 
 
 def _scrape_task(url: str) -> Dict[str, Any]:
@@ -431,7 +453,7 @@ def _extract_claims_from_report(report: str) -> List[str]:
     return bullet_points
 
 
-def run_research_pipeline(topic: str, session_context: Optional[List[str]] = None, max_revisions: int = 2) -> Dict[str, Any]:
+def run_research_pipeline(topic: str, session_context: Optional[List[str]] = None, max_revisions: int = 1) -> Dict[str, Any]:
     state: Dict[str, Any] = {
         "topic": topic,
         "plan": [],
@@ -480,10 +502,9 @@ def run_research_pipeline(topic: str, session_context: Optional[List[str]] = Non
     state["plan"] = _extract_plan(planner_text)
     if not state["plan"]:
         state["plan"] = [
-            f"Find recent information about {topic}",
-            f"Find major applications of {topic}",
-            f"Find benefits, risks, and challenges related to {topic}",
-            f"Find statistics and supporting evidence for {topic}",
+            f"Find recent evidence about {topic}",
+            f"Find major applications and outcomes of {topic}",
+            f"Find limitations, risks, and open questions about {topic}",
         ]
 
     parallel_search_queries = [f"{topic}: {task}" for task in state["plan"]]
@@ -492,14 +513,14 @@ def run_research_pipeline(topic: str, session_context: Optional[List[str]] = Non
     search_start = time.time()
     state["metrics"]["agent_executions"] += 1
 
-    with ThreadPoolExecutor(max_workers=min(4, len(parallel_search_queries) or 1)) as executor:
+    with ThreadPoolExecutor(max_workers=min(3, len(parallel_search_queries) or 1)) as executor:
         search_batches = list(executor.map(_search_task, parallel_search_queries))
 
     state["search_results"] = search_batches
-    state["sources"] = _merge_sources(search_batches)[:10]
+    state["sources"] = _merge_sources(search_batches)[:8]
     _append_execution(state, "Search Agent", "completed", None, search_start, time.time())
 
-    top_sources = state["sources"][:6]
+    top_sources = state["sources"][:4]
     reader_jobs = [source.get("url") for source in top_sources if source.get("url")]
     scraped_results: List[Dict[str, Any]] = []
 
@@ -544,13 +565,15 @@ def run_research_pipeline(topic: str, session_context: Optional[List[str]] = Non
 
     evaluation_start = time.time()
     state["metrics"]["agent_executions"] += 1
-    state["evaluation"] = _run_evaluator(state, topic, state["report"], state["fact_check"])
-    _append_execution(state, "LLM Evaluator", "completed", None, evaluation_start, time.time())
-
-    critic_start = time.time()
-    state["metrics"]["agent_executions"] += 1
-    state["critic"] = _run_critic(state, state["report"])
-    _append_execution(state, "Critic Agent", "completed", None, critic_start, time.time())
+    state["evaluation"] = _run_evaluator(
+        topic,
+        state["report"],
+        state["fact_check"],
+        state["plan"],
+        state["sources"],
+    )
+    state["critic"] = state["evaluation"]["summary"]
+    _append_execution(state, "Evidence Evaluator", "completed", None, evaluation_start, time.time())
 
     state["major_claims"] = _extract_claims_from_report(state["report"])
     state["sources_summary"] = [

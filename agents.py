@@ -14,28 +14,13 @@ def _clean_key(value):
     return str(value or "").strip().strip('"').strip("'")
 
 
-# For Streamlit Cloud, try to import st.secrets
-try:
-    import streamlit as st
-    if hasattr(st, 'secrets'):
-        for key in ("GROQ_API_KEY", "TAVILY_API_KEY"):
-            try:
-                value = st.secrets.get(key)
-                value = _clean_key(value)
-                if value and not value.lower().startswith("your_"):
-                    os.environ[key] = value
-            except (KeyError, FileNotFoundError, TypeError):
-                pass
-except ImportError:
-    pass
-
-
-def _clean_key(value):
-    return str(value or "").strip().strip('"').strip("'")
-
 GROQ_API_KEY = _clean_key(os.getenv("GROQ_API_KEY"))
 if GROQ_API_KEY:
     os.environ["GROQ_API_KEY"] = GROQ_API_KEY
+
+MISSING_GROQ_KEY_MESSAGE = (
+  "Missing GROQ_API_KEY. Add a valid key to .env or the process environment and restart the app."
+)
 
 GROQ_MODEL = _clean_key(os.getenv("GROQ_MODEL") or "openai/gpt-oss-20b")
 
@@ -49,7 +34,7 @@ llm = ChatGroq(
 def build_planner_agent():
   if llm is None:
     def planner_runner(prompt, callbacks=None):
-      return "Missing GROQ_API_KEY. Add a valid key to .env or Streamlit secrets and restart the app."
+      return MISSING_GROQ_KEY_MESSAGE
     return planner_runner
 
   def planner_runner(prompt, callbacks=None):
@@ -62,7 +47,7 @@ def build_planner_agent():
 def build_search_agent():
   if llm is None:
     def search_runner(query):
-      return "Missing GROQ_API_KEY. Add a valid key to .env or Streamlit secrets and restart the app."
+      return MISSING_GROQ_KEY_MESSAGE
     return search_runner
 
   llm_with_tools = llm.bind_tools([web_search])
@@ -86,7 +71,7 @@ def build_search_agent():
 def build_reader_agent():
   if llm is None:
     def reader_runner(url):
-      return "Missing GROQ_API_KEY. Add a valid key to .env or Streamlit secrets and restart the app."
+      return MISSING_GROQ_KEY_MESSAGE
     return reader_runner
 
   llm_with_tools = llm.bind_tools([scrape_url])
@@ -109,52 +94,28 @@ def build_reader_agent():
 
 writer_prompt = ChatPromptTemplate.from_messages([
   ("system", "You are an expert research writer. Write clear, structured and insightful reports that cite the research sources used and prioritize the most important, evidence-backed information."),
-  ("human", """Write a detailed research report on the topic below.
-   
+  ("human", """Write a concise, evidence-first research brief on the topic below.
+
    Topic: {topic}
-   
+
    Research Gathered:
    {research}
-   
+
    Requirements:
-   - Start with an "Abstract" section that gives a concise summary of the topic, the most important findings, and why the topic matters
-   - Then structure the report as: Introduction, Key Findings, Why It Matters, Important Statistics / Examples, Challenges / Limitations, Conclusion, Sources
-   - Use only information from the research gathered above
-   - Add inline citation markers like [1], [2], [3] wherever a claim is based on a source
-   - Never invent citations
-   - Prioritize the most relevant, high-impact, and important information rather than filler or generic text
-   - Keep the report factual, professional, and easy to read
-   - At the end, list the sources with their titles and URLs in the same order as the numbered citations
-   - If the research contains uncertainty or disagreement, mention it carefully and explain the main difference in interpretation
+   - Keep the brief between 450 and 650 words.
+   - Use exactly these headings: In Brief, Key Findings, Evidence and Context, Limitations, Sources.
+   - Make "In Brief" one clear paragraph of 60-90 words that answers the research question directly.
+   - Put 3-5 specific, non-redundant findings under "Key Findings".
+   - Explain the strongest supporting evidence and relevant context under "Evidence and Context".
+   - State material uncertainty, conflicting evidence, and research gaps under "Limitations".
+   - Use only information from the research gathered above.
+   - Add inline citation markers like [1], [2], [3] wherever a claim is based on a source.
+   - Never invent citations.
+   - Prioritize relevant, high-impact information over filler or generic text.
+   - Keep the report factual, professional, and easy to read.
+   - Under "Sources", list only sources actually used, with titles and URLs in citation order.
+   - Explain meaningful uncertainty or disagreement between sources.
    """),
 ])
- 
 # this chain will technially will generate our output
 writer_chain = writer_prompt | llm | StrOutputParser() if llm else None
-
-#Critic_chain/ to get feed back on our research work
-
-critic_prompt = ChatPromptTemplate.from_messages([
-  ("system", "You are a sharp and constructive research critic. Be honest and specific"),
-  ("human", """Review the research report below and evaluate it strictly.
-   Report:
-   {report}
-   Respond in this exact format:
-   
-   Score: X/10
-   
-   Strengths:
-   - ...
-   - ...
-   
-   Areas  to Improve:
-   - ...
-   - ...
-   
-   One line verdict:
-   - ...
-   - ..."""),
-])
-
-# critic chain
-critic_chain = critic_prompt | llm | StrOutputParser() if llm else None

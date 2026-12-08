@@ -17,19 +17,6 @@ def _clean_key(value):
     return str(value or "").strip().strip('"').strip("'")
 
 
-# For Streamlit Cloud, try to import st.secrets
-try:
-    import streamlit as st
-    if hasattr(st, 'secrets'):
-        try:
-            value = _clean_key(st.secrets.get("TAVILY_API_KEY"))
-            if value and not value.lower().startswith("your_"):
-                os.environ['TAVILY_API_KEY'] = value
-        except (KeyError, FileNotFoundError, TypeError):
-            pass
-except ImportError:
-    pass
-
 tavily = None
 api_key = os.getenv("TAVILY_API_KEY")
 if api_key:
@@ -67,7 +54,10 @@ def search_web(query: str, max_results: int = 5) -> List[Dict[str, Any]]:
 def web_search(query: str) -> str:
     """Search the web for recent and reliable information on a topic."""
     if not tavily:
-        return "Missing TAVILY_API_KEY. Add it to your .env file or Streamlit secrets before running web search."
+        return (
+            "Missing TAVILY_API_KEY. Add it to your .env file or process environment "
+            "before running web search."
+        )
 
     found_results = search_web(query, max_results=5)
     if not found_results:

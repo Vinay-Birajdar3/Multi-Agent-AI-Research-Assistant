@@ -31,7 +31,7 @@ The project has been upgraded into a stronger **multi-agent AI / generative AI i
 - Parallel search and reader execution for faster research
 - A **Fact Checker / Verification Agent** for claim validation
 - A **Writer Agent** that generates citation-aware reports
-- A **Critic Agent** plus an **LLM Evaluator** for quality scoring
+- A **Deterministic Evidence Evaluator** for reproducible claim, citation, plan, and structure checks
 - **LangChain callback-based token and estimated cost monitoring**
 - Execution tracking, metrics, session memory, and exportable results
 
@@ -41,7 +41,7 @@ Think of it as having 6 cooperative agents:
 3. **Reader Agent** - Scrapes and cleans web pages
 4. **Writer Agent** - Produces the structured report with citations
 5. **Fact Checker** - Verifies claims against the gathered sources
-6. **Critic + Evaluator** - Reviews quality and provides structured scoring
+6. **Evidence Evaluator** - Scores observable research signals with a transparent rubric
 
 ---
 
@@ -132,11 +132,11 @@ Think of it as having 6 cooperative agents:
 - Flags unsupported or partially supported statements
 - Supports revision loops for stronger accuracy
 
-**Step 6: Critic + Evaluator** ⭐
-- Reviews the final report
-- Scores quality on accuracy, relevance, completeness, and grounding
-- Provides a summary and improvement feedback
-- Tracks token consumption and cost through callback metrics
+**Step 6: Evidence Evaluator**
+- Counts supported, partially supported, and unsupported fact-check claims
+- Checks whether inline citations resolve to returned sources
+- Measures research-plan and required-section coverage
+- Shows its calculation method; these signals are not a guarantee of factual truth
 
 ---
 
@@ -153,8 +153,8 @@ Think of it as having 6 cooperative agents:
          │
          ▼
 ┌─────────────────────────────────────┐
-│    STREAMLIT WEB INTERFACE          │
-│  (Beautiful UI with progress bars)  │
+│    REACT RESEARCH STUDIO            │
+│  (Brief, sources, verification)     │
 └────────┬────────────────────────────┘
          │
          ▼
@@ -177,8 +177,8 @@ Think of it as having 6 cooperative agents:
 │  └──────────────────────────────┘  │
 │            ↓                        │
 │  ┌──────────────────────────────┐  │
-│  │ 4. Critic Chain              │  │
-│  │    (Quality Evaluation)      │  │
+│  │ 4. Evidence Evaluator        │  │
+│  │    (Deterministic Checks)    │  │
 │  └──────────────────────────────┘  │
 └────────┬────────────────────────────┘
          │
@@ -195,23 +195,36 @@ Think of it as having 6 cooperative agents:
 
 ## Technology Stack
 
-### AI & Language Models
-- **Groq API** - Fast AI inference (LLaMA 3.1 8B model)
-- **LangChain** - Framework for building AI agent workflows
-- **LangChain-Groq** - Integration between LangChain and Groq
+### AI & Agent Workflow
+- **Groq API** - Provides the LLM inference backend for planning, writing, and fact-checking
+- **LangChain** - Builds the multi-agent workflow, prompt chaining, and tool orchestration
+- **LangChain-Groq** - Connects LangChain to Groq models
+- **LangChain-Core** - Provides the core runnable, callback, and prompt abstractions used by the app
+- **LangChain-Community** - Supplies additional community utilities and integrations used in the workflow
 
-### Web Integration
-- **Tavily API** - Intelligent web search
-- **BeautifulSoup4** - Web scraping and HTML parsing
-- **Requests** - HTTP library for web requests
+### Web Search & Content Extraction
+- **Tavily API** - Searches the web and returns relevant source results
+- **Requests** - Fetches webpage HTML safely and quickly
+- **BeautifulSoup4** - Parses HTML and extracts readable text from pages
+- **lxml** - Speeds up HTML/XML parsing and content extraction
+- **html5lib** - Handles messy or inconsistent HTML structures more robustly
 
-### User Interface
-- **Streamlit** - Modern web app framework
-- **Python 3.12** - Programming language
+### User Interface & App Layer
+- **React 18** - Builds the interactive research desk and results views
+- **Python 3.12** - Serves the React app and research JSON API
+- **python-dotenv** - Loads secrets and environment variables from the `.env` file
 
-### Utilities
-- **python-dotenv** - Environment variable management
-- **lxml** - Fast HTML/XML parsing
+### Data, Reliability & Utility Libraries
+- **pandas** - Helps structure and display tabular data when needed
+- **tiktoken** - Counts tokens for usage and cost-estimation logic
+- **rich** - Improves terminal console output and progress logging
+- **tenacity** - Adds retry handling for transient API or scraping failures
+- **orjson** - Fast JSON serialization and parsing support
+- **pydantic** - Validates structured data models in the workflow
+- **aiohttp** - Supports asynchronous HTTP operations when needed
+
+### Testing
+- **pytest** - Runs regression tests and verifies the workflow remains stable
 
 ---
 
@@ -261,6 +274,8 @@ python3 -m venv venv
 source venv/bin/activate
 ```
 
+> In this workspace, the project is already using the virtual environment at `c:\Users\Vinay\OneDrive\Desktop\AI_Multi_Agent\.venv`.
+
 ### Step 4: Install Dependencies
 
 ```bash
@@ -293,38 +308,46 @@ Replace `your_groq_api_key_here` and `your_tavily_api_key_here` with your actual
 
 2. **Create `.env` file** with your API keys (see Installation Guide)
 
-3. **Start the web application:**
-   ```bash
-   streamlit run app.py
+3. **Start the React research studio from the project folder:**
+   ```powershell
+   cd "c:\Users\Vinay\OneDrive\Desktop\AI_Multi_Agent\Multi-Agent-AI-Research-System-2"
+   & "C:\Users\Vinay\OneDrive\Desktop\AI_Multi_Agent\.venv\Scripts\python.exe" server.py
+   ```
+
+   Or, with the virtual environment activated:
+   ```powershell
+   python server.py
    ```
 
 4. **Open in browser:**
    ```
-   http://localhost:8501
+   http://localhost:8000
    ```
 
 5. **Use the interface:**
-   - Enter a research topic
-   - Click "Run Research Pipeline"
-   - Wait for results
-   - Download your report
+   - Enter a research question or choose a starting point
+   - Review the generated brief, source ledger, and claim checks
+   - Export the brief as Markdown or plain text
+
+The React interface loads its browser runtime, icons, and fonts from public CDNs, so the first page load requires an internet connection. No Node.js installation or frontend build step is needed.
 
 ---
 
 ## How to Use
 
-### Using the Web Interface (Recommended)
+### Using the React Web Interface (Recommended)
 
 **1. Start the Application:**
-```bash
-streamlit run app.py
+```powershell
+cd "c:\Users\Vinay\OneDrive\Desktop\AI_Multi_Agent\Multi-Agent-AI-Research-System-2"
+& "C:\Users\Vinay\OneDrive\Desktop\AI_Multi_Agent\.venv\Scripts\python.exe" server.py
 ```
 
 **2. Open Your Browser:**
-Visit `http://localhost:8501`
+Visit `http://localhost:8000`
 
 **3. Enter Research Topic:**
-- In the left sidebar, enter what you want to research
+- Enter what you want to research in the brief composer
 - Examples:
   - "Artificial Intelligence in Healthcare"
   - "Climate Change Solutions"
@@ -332,8 +355,8 @@ Visit `http://localhost:8501`
   - "Machine Learning Algorithms"
 
 **4. Click "Run Research Pipeline"**
-- Watch the progress bar as each step completes
-- See real-time results for each agent
+- Wait while the research agents work
+- Review the report, cited sources, and claim checks
 
 **5. Review Results:**
 - Search results with sources
@@ -368,7 +391,8 @@ Enter a research topic : Renewable Energy
 ```
 Multi-Agent-AI-Research-Assistant/
 │
-├── app.py                 # Main Streamlit web application
+├── server.py              # React static host and research API
+├── frontend/              # React interface, styles, and page shell
 ├── agents.py              # AI agent definitions and LLM setup
 ├── workflow.py            # Orchestration, metrics, evaluation, and callback tracking
 ├── tool.py                # Web search and scraping helpers
@@ -384,13 +408,11 @@ Multi-Agent-AI-Research-Assistant/
 
 ### File Descriptions
 
-**app.py**
-- Modern Streamlit UI
-- Beautiful layout with gradients and animations
-- Handles user input
-- Displays planner, source, report, verification, evaluator, and critic outputs
-- Manages file downloads
-- Shows progress tracking and metrics
+**server.py and frontend/**
+- React research desk with local brief history
+- Displays plans, linked sources, claim checks, and evidence-based scores
+- Exports the final brief as Markdown or plain text
+- Serves the UI and existing Python workflow from one local origin
 
 **agents.py**
 - Defines the Planner, Search, Reader, Writer, and Critic setup
@@ -478,28 +500,15 @@ Multi-Agent-AI-Research-Assistant/
 # Output: Professional research report
 ```
 
-### How Critic Chain Works
+### How Evidence Evaluation Works
 
-```python
-# Input: Generated research report
-#
-# Process:
-# 1. Creates evaluation prompt
-# 2. Sends report to Groq LLM
-# 3. LLM provides:
-#    - Quality Score (0-10)
-#    - Strengths (what's good)
-#    - Weaknesses (what could improve)
-#    - Verdict (recommendation)
-#
-# Output: Quality evaluation feedback
-```
+Scores are computed from the report and research evidence rather than generated by another LLM call. Claim support uses the fact-check labels; citation integrity verifies inline reference numbers; plan coverage checks for planned-task terms in the report; section coverage checks required headings. The overall index averages available signals and is not a ground-truth accuracy score.
 
 ### API Keys Explained
 
 **Groq API Key**
 - Gives access to fast AI model (LLaMA 3.1)
-- Used for: writing, understanding, evaluating
+- Used for: planning, writing, and fact-checking
 - Free tier: Generous limits
 - Where: agents.py line 12
 
@@ -531,13 +540,6 @@ source venv/bin/activate  # Mac/Linux
 pip install -r requirements.txt
 ```
 
-### Problem: "Streamlit not found"
-**Solution:**
-```bash
-# Make sure venv is activated, then:
-pip install streamlit==1.58.0
-```
-
 ### Problem: "Web scraping returns empty"
 **Solution:**
 - Some websites block scraping
@@ -560,11 +562,11 @@ echo GROQ_API_KEY=your_key_here > .env
 echo TAVILY_API_KEY=your_key_here >> .env
 ```
 
-### Problem: Port 8501 already in use
+### Problem: Port 8000 already in use
 **Solution:**
 ```bash
-# Use different port:
-streamlit run app.py --server.port 8502
+# Use a different port in PowerShell:
+$env:PORT=8001; python server.py
 ```
 
 ---
@@ -574,23 +576,13 @@ streamlit run app.py --server.port 8502
 ### When You Click "Run Research Pipeline"
 
 ```
-1. app.py receives topic from sidebar
-2. app.py calls build_search_agent()
-3. Search Agent queries Tavily API
-4. Returns 5 sources
-5. app.py displays search results
-6. app.py calls build_reader_agent()
-7. Reader Agent scrapes best source
-8. Returns extracted content
-9. app.py displays extracted content
-10. app.py calls writer_chain.invoke()
-11. LLM generates report
-12. app.py displays report
-13. app.py calls critic_chain.invoke()
-14. LLM evaluates report
-15. app.py displays evaluation
-16. Progress bar reaches 100%
-17. Download buttons appear
+1. React sends the research question to `server.py`
+2. The planner creates three focused search queries
+3. Tavily searches in parallel and the reader extracts up to four sources
+4. The writer produces a concise, citation-aware brief
+5. The fact checker validates claims and can request one revision
+6. A deterministic evaluator scores claim support, citations, plan coverage, and structure
+7. React displays the brief, evidence, and score methodology for export
 ```
 
 ---
@@ -675,8 +667,8 @@ Verdict: Good quality report suitable for academic use
 **Q: Can I use this without API keys?**
 A: No, you need Groq and Tavily API keys. Both have free tiers.
 
-**Q: How accurate are the reports?**
-A: Very accurate! AI combines multiple sources and expert writing. Quality scores help you evaluate results.
+**Q: Do the scores prove that a report is true?**
+A: No. They report reproducible evidence signals: fact-check outcomes, citation integrity, plan coverage, and structure. Read the linked sources and verification notes before relying on a claim.
 
 **Q: Can I modify the code?**
 A: Yes! Fork the repository and make your own improvements.
@@ -685,7 +677,7 @@ A: Yes! Fork the repository and make your own improvements.
 A: Tavily free tier: 100 searches/month. Groq: very generous limits.
 
 **Q: Can I deploy this online?**
-A: Yes! Use Streamlit Cloud, Heroku, or any Python hosting.
+A: Yes, on a Python host that supports a persistent server. The API has no authentication or rate limiting yet, so do not expose it publicly until those protections are added.
 
 **Q: Is my data private?**
 A: Your `.env` file is private. Reports are not stored.
@@ -723,7 +715,7 @@ This project is open source and available under the MIT License.
 
 ### Version 1.0 (Current)
 ✅ Core 4-agent research pipeline
-✅ Beautiful Streamlit UI
+✅ React research studio
 ✅ Multiple export formats
 ✅ Quality evaluation system
 ✅ Progress tracking
@@ -750,7 +742,7 @@ This project is open source and available under the MIT License.
 - **Groq** - Fast AI inference
 - **Tavily** - Intelligent web search
 - **LangChain** - Agent framework
-- **Streamlit** - Web UI framework
+- **React** - Web UI framework
 - **BeautifulSoup** - Web scraping
 
 ---
@@ -759,7 +751,6 @@ This project is open source and available under the MIT License.
 
 - [Groq Console](https://console.groq.com)
 - [Tavily API](https://tavily.com)
-- [Streamlit Docs](https://docs.streamlit.io)
 - [LangChain Docs](https://python.langchain.com)
 
 ---

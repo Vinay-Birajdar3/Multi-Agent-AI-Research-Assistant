@@ -56,7 +56,7 @@ Think of it as having 6 cooperative agents:
 
 🎨 **Beautiful Web Interface**
 - Modern, user-friendly dashboard
-- Real-time progress tracking
+- Live agent-by-agent progress with current task and completed stages
 - Visual quality scores
 - Easy export options
 

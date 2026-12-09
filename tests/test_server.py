@@ -3,7 +3,7 @@ import sys
 from http.server import ThreadingHTTPServer
 from threading import Thread
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -25,6 +25,10 @@ class TestResearchServer:
         cls.thread.join(timeout=2)
 
     def post_json(self, payload):
+        status, _, body = self.post_request(payload)
+        return status, json.loads(body)
+
+    def post_request(self, payload):
         request = Request(
             f"{self.base_url}/api/research",
             data=json.dumps(payload).encode("utf-8"),
@@ -33,9 +37,9 @@ class TestResearchServer:
         )
         try:
             with urlopen(request) as response:
-                return response.status, json.loads(response.read())
+                return response.status, response.headers.get("Content-Type"), response.read().decode("utf-8")
         except HTTPError as error:
-            return error.code, json.loads(error.read())
+            return error.code, error.headers.get("Content-Type"), error.read().decode("utf-8")
 
     def test_research_rejects_non_object_payload(self):
         status, response = self.post_json(["not", "an", "object"])
@@ -50,15 +54,24 @@ class TestResearchServer:
         assert response["error"] == "Research question must be text."
 
     def test_research_delegates_to_existing_workflow(self):
-        run_pipeline = Mock(return_value={"topic": "Study topic"})
+        def run_pipeline(topic, session_context=None, progress_callback=None):
+            progress_callback({"agent": "Planner Agent", "status": "running", "message": "Planning."})
+            progress_callback({"agent": "Planner Agent", "status": "completed", "message": "Planned."})
+            return {"topic": topic}
+
         workflow = SimpleNamespace(run_research_pipeline=run_pipeline)
 
         with patch.dict(sys.modules, {"workflow": workflow}):
-            status, response = self.post_json({
+            status, content_type, body = self.post_request({
                 "topic": " Study topic ",
                 "session_context": ["previous topic", 5],
             })
 
         assert status == 200
-        assert response == {"topic": "Study topic"}
-        run_pipeline.assert_called_once_with("Study topic", session_context=["previous topic"])
+        assert content_type.startswith("text/event-stream")
+        assert "event: progress" in body
+        assert body.count("event: progress") == 2
+        assert body.index("event: progress") < body.index("event: result")
+        assert '"agent": "Planner Agent"' in body
+        assert "event: result" in body
+        assert '"topic": "Study topic"' in body

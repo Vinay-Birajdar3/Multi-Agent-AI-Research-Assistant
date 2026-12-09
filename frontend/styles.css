@@ -83,11 +83,22 @@ button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px sol
 .suggestions button:hover { color: #b15e48; }
 .error-message { display: flex; gap: 8px; align-items: flex-start; margin-top: 13px; padding: 10px 12px; color: #9c422f; background: #fae9e3; font-size: 12px; }
 .error-message svg { flex: 0 0 auto; }
-.progress-note { display: flex; align-items: flex-start; gap: 11px; margin-top: 14px; padding: 13px; background: #e8eee5; animation: rise-in .25s both; }
+.progress-note { display: grid; gap: 12px; margin-top: 14px; padding: 13px; background: #e8eee5; animation: rise-in .25s both; }
+.progress-summary { display: flex; align-items: flex-start; gap: 11px; }
 .progress-pulse { width: 8px; height: 8px; margin-top: 4px; flex: 0 0 8px; border-radius: 50%; background: #78974f; animation: pulse 1.3s infinite; }
-.progress-note strong, .progress-note span { display: block; }
-.progress-note strong { font-size: 11px; }
-.progress-note div span { margin-top: 4px; color: #67746a; font-size: 10px; }
+.progress-summary strong, .progress-summary span { display: block; }
+.progress-summary strong { font-size: 11px; }
+.progress-summary div span { margin-top: 4px; color: #67746a; font-size: 10px; }
+.agent-tracker { display: grid; margin: 0; padding: 0; border-top: 1px solid #d5ddd1; list-style: none; }
+.agent-step { display: grid; grid-template-columns: 17px minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 8px 0; border-bottom: 1px solid #d5ddd1; }
+.agent-step-mark { width: 17px; height: 17px; display: grid; place-items: center; color: #617c45; }
+.agent-step-pulse { width: 7px; height: 7px; display: block; border-radius: 50%; background: #819e55; animation: pulse 1.3s infinite; }
+.agent-step-copy { min-width: 0; }
+.agent-step-copy strong, .agent-step-copy span { display: block; }
+.agent-step-copy strong { color: #37463a; font-size: 10px; }
+.agent-step-copy span { margin-top: 3px; color: #758075; font-size: 9px; line-height: 1.4; overflow-wrap: anywhere; }
+.agent-step-status { padding-top: 2px; color: #849080; font: 8px var(--mono); }
+.agent-step.is-running .agent-step-status { color: #546f37; }
 .method-strip { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); animation: rise-in .65s .12s both; }
 .method-strip > div { position: relative; display: grid; grid-template-columns: 27px 1fr; padding: 16px 12px 15px 0; }
 .method-strip > div + div { border-left: 1px solid var(--line); padding-left: 15px; }

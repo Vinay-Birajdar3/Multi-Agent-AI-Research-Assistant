@@ -54,8 +54,36 @@ class ResearchRequestHandler(SimpleHTTPRequestHandler):
 
             from workflow import run_research_pipeline
 
-            result = run_research_pipeline(topic, session_context=session_context)
-            self._send_json(200, result)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache, no-transform")
+            self.send_header("X-Accel-Buffering", "no")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.close_connection = True
+
+            stream_open = True
+
+            def send_event(event, payload):
+                nonlocal stream_open
+                if not stream_open:
+                    return
+                message = f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False, default=str)}\n\n"
+                try:
+                    self.wfile.write(message.encode("utf-8"))
+                    self.wfile.flush()
+                except OSError:
+                    stream_open = False
+
+            try:
+                result = run_research_pipeline(
+                    topic,
+                    session_context=session_context,
+                    progress_callback=lambda update: send_event("progress", update),
+                )
+                send_event("result", result)
+            except Exception as error:
+                send_event("error", {"error": str(error) or "The research run failed."})
         except (json.JSONDecodeError, UnicodeDecodeError):
             self._send_json(400, {"error": "Request body must contain valid JSON."})
         except Exception as error:

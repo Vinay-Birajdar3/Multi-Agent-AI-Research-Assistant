@@ -3,7 +3,7 @@ from datetime import datetime
 import json
 import re
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from langchain_core.callbacks.base import BaseCallbackHandler
 
@@ -453,7 +453,22 @@ def _extract_claims_from_report(report: str) -> List[str]:
     return bullet_points
 
 
-def run_research_pipeline(topic: str, session_context: Optional[List[str]] = None, max_revisions: int = 1) -> Dict[str, Any]:
+def _emit_progress(
+    progress_callback: Optional[Callable[[Dict[str, str]], None]],
+    agent: str,
+    status: str,
+    message: str,
+) -> None:
+    if progress_callback:
+        progress_callback({"agent": agent, "status": status, "message": message})
+
+
+def run_research_pipeline(
+    topic: str,
+    session_context: Optional[List[str]] = None,
+    max_revisions: int = 1,
+    progress_callback: Optional[Callable[[Dict[str, str]], None]] = None,
+) -> Dict[str, Any]:
     state: Dict[str, Any] = {
         "topic": topic,
         "plan": [],
@@ -481,6 +496,7 @@ def run_research_pipeline(topic: str, session_context: Optional[List[str]] = Non
     overall_start = time.time()
 
     planner = build_planner_agent()
+    _emit_progress(progress_callback, "Planner Agent", "running", "Breaking the question into focused research tasks.")
     planner_start = time.time()
     state["metrics"]["agent_executions"] += 1
 
@@ -507,10 +523,12 @@ def run_research_pipeline(topic: str, session_context: Optional[List[str]] = Non
             f"Find statistics and strongest supporting evidence for {topic}",
             f"Find limitations, risks, and open questions about {topic}",
         ]
+    _emit_progress(progress_callback, "Planner Agent", "completed", f"Created {len(state['plan'])} research tasks.")
 
     parallel_search_queries = [f"{topic}: {task}" for task in state["plan"]]
 
     search_batches: List[List[Dict[str, Any]]] = []
+    _emit_progress(progress_callback, "Search Agent", "running", f"Searching {len(parallel_search_queries)} research angles in parallel.")
     search_start = time.time()
     state["metrics"]["agent_executions"] += 1
 
@@ -520,11 +538,13 @@ def run_research_pipeline(topic: str, session_context: Optional[List[str]] = Non
     state["search_results"] = search_batches
     state["sources"] = _merge_sources(search_batches)[:10]
     _append_execution(state, "Search Agent", "completed", None, search_start, time.time())
+    _emit_progress(progress_callback, "Search Agent", "completed", f"Collected {len(state['sources'])} unique sources.")
 
     top_sources = state["sources"][:6]
     reader_jobs = [source.get("url") for source in top_sources if source.get("url")]
     scraped_results: List[Dict[str, Any]] = []
 
+    _emit_progress(progress_callback, "Reader Agent", "running", f"Reading up to {len(reader_jobs)} source pages.")
     reading_start = time.time()
     state["metrics"]["agent_executions"] += 1
 
@@ -533,24 +553,30 @@ def run_research_pipeline(topic: str, session_context: Optional[List[str]] = Non
 
     state["scraped_content"] = [result for result in scraped_results if result.get("text")]
     _append_execution(state, "Reader Agent", "completed", None, reading_start, time.time())
+    _emit_progress(progress_callback, "Reader Agent", "completed", f"Extracted content from {len(state['scraped_content'])} pages.")
 
     research_context = _build_research_context(state["sources"], state["scraped_content"])
 
     writer_start = time.time()
+    _emit_progress(progress_callback, "Writer Agent", "running", "Synthesizing source material into the research brief.")
     state["metrics"]["agent_executions"] += 1
     report = _run_writer_with_context(topic, research_context, state)
     state["report"] = report
     _append_execution(state, "Writer Agent", "completed", None, writer_start, time.time())
+    _emit_progress(progress_callback, "Writer Agent", "completed", "Drafted the research brief.")
 
     fact_check_start = time.time()
+    _emit_progress(progress_callback, "Fact Checker Agent", "running", "Checking report claims against gathered sources.")
     state["metrics"]["agent_executions"] += 1
     state["fact_check"] = _run_fact_checker(state, report, state["sources"])
     _append_execution(state, "Fact Checker Agent", "completed", None, fact_check_start, time.time())
+    _emit_progress(progress_callback, "Fact Checker Agent", "completed", f"Reviewed {len(state['fact_check'].get('claims', []))} claims.")
 
     if state["fact_check"].get("unsupported_claims"):
         attempts = 0
         while attempts < max_revisions:
             attempts += 1
+            _emit_progress(progress_callback, "Writer Agent", "running", f"Revising the brief from verification feedback (attempt {attempts}).")
             revised_report = _run_writer_with_context(
                 topic,
                 research_context + "\n\nPrevious fact-check findings:\n" + json.dumps(state["fact_check"], ensure_ascii=False),
@@ -558,13 +584,17 @@ def run_research_pipeline(topic: str, session_context: Optional[List[str]] = Non
                 state["fact_check"],
             )
             state["report"] = revised_report
+            _emit_progress(progress_callback, "Writer Agent", "completed", "Updated the brief with verification feedback.")
+            _emit_progress(progress_callback, "Fact Checker Agent", "running", "Rechecking the revised claims against sources.")
             state["fact_check"] = _run_fact_checker(state, revised_report, state["sources"])
+            _emit_progress(progress_callback, "Fact Checker Agent", "completed", f"Rechecked {len(state['fact_check'].get('claims', []))} claims.")
             if not state["fact_check"].get("unsupported_claims"):
                 break
 
         state["metrics"]["revision_attempts"] = attempts
 
     evaluation_start = time.time()
+    _emit_progress(progress_callback, "Evidence Evaluator", "running", "Scoring claim support, citations, plan coverage, and brief structure.")
     state["metrics"]["agent_executions"] += 1
     state["evaluation"] = _run_evaluator(
         topic,
@@ -575,6 +605,7 @@ def run_research_pipeline(topic: str, session_context: Optional[List[str]] = Non
     )
     state["critic"] = state["evaluation"]["summary"]
     _append_execution(state, "Evidence Evaluator", "completed", None, evaluation_start, time.time())
+    _emit_progress(progress_callback, "Evidence Evaluator", "completed", "Evidence-based evaluation is ready.")
 
     state["major_claims"] = _extract_claims_from_report(state["report"])
     state["sources_summary"] = [

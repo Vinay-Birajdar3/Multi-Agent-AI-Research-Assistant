@@ -54,6 +54,45 @@ function formatScore(value) {
     : Number(value).toFixed(1);
 }
 
+async function consumeResearchStream(response, onProgress) {
+  if (!response.body) throw new Error("The research server did not start a progress stream.");
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let result = null;
+  let streamError = null;
+
+  function consumeBlock(block) {
+    const lines = block.split(/\r?\n/);
+    const eventName = lines.find((line) => line.startsWith("event:"))?.slice(6).trim();
+    const data = lines.filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trim()).join("\n");
+    if (!data) return;
+
+    const payload = JSON.parse(data);
+    if (eventName === "progress") onProgress(payload);
+    if (eventName === "result") result = payload;
+    if (eventName === "error") streamError = payload.error || "The research run failed.";
+  }
+
+  while (true) {
+    const { value, done } = await reader.read();
+    buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+    let boundary;
+    while ((boundary = buffer.match(/\r?\n\r?\n/))) {
+      const index = boundary.index;
+      consumeBlock(buffer.slice(0, index));
+      buffer = buffer.slice(index + boundary[0].length);
+    }
+    if (done) break;
+  }
+
+  if (buffer.trim()) consumeBlock(buffer);
+  if (streamError) throw new Error(streamError);
+  if (!result) throw new Error("The research stream ended before returning a final report.");
+  return result;
+}
+
 function extractBriefLead(report) {
   const match = (report || "").match(/(?:^|\n)#{1,6}\s*(?:in brief|executive brief|abstract)\s*\n+([\s\S]*?)(?=\n#{1,6}\s|\s*$)/i);
   return match?.[1].trim() || "";
@@ -99,6 +138,7 @@ function App() {
   const [activeTab, setActiveTab] = useState("report");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [agentProgress, setAgentProgress] = useState([]);
 
   async function runResearch(event) {
     event.preventDefault();
@@ -107,6 +147,7 @@ function App() {
 
     setLoading(true);
     setError("");
+    setAgentProgress([]);
     try {
       const response = await fetch("/api/research", {
         method: "POST",
@@ -116,8 +157,19 @@ function App() {
           session_context: history.map((item) => `Completed research on: ${item.topic}`),
         }),
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "The research run could not be completed.");
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "The research run could not be completed.");
+      }
+      const data = await consumeResearchStream(response, (update) => {
+        setAgentProgress((current) => {
+          const index = current.findIndex((item) => item.agent === update.agent);
+          if (index < 0) return [...current, update];
+          const next = [...current];
+          next[index] = update;
+          return next;
+        });
+      });
 
       setResult(data);
       setActiveTab("report");
@@ -173,6 +225,7 @@ function App() {
   }
 
   const evaluation = result?.evaluation || {};
+  const activeAgent = [...agentProgress].reverse().find((item) => item.status === "running") || agentProgress[agentProgress.length - 1];
   const scores = [
     ["Claim support", evaluation["Claim Support"]],
     ["Citation integrity", evaluation["Citation Integrity"]],
@@ -273,7 +326,10 @@ function App() {
                   </div>
                 </form>
                 {error && <div className="error-message" role="alert"><Icon name="triangle-alert" />{error}</div>}
-                {loading && <div className="progress-note"><span className="progress-pulse" /><div><strong>Research is underway</strong><span>Coordinating search, reading, synthesis, and verification. This can take a minute.</span></div></div>}
+                {loading && <div className="progress-note">
+                  <div className="progress-summary"><span className="progress-pulse" /><div><strong>{activeAgent?.agent || "Starting research"}</strong><span>{activeAgent?.message || "Preparing the research workflow."}</span></div></div>
+                  {agentProgress.length > 0 && <ol className="agent-tracker">{agentProgress.map((item) => <li className={`agent-step is-${item.status}`} key={item.agent}><span className="agent-step-mark">{item.status === "completed" ? <Icon name="check" size={13} /> : <span className="agent-step-pulse" />}</span><div className="agent-step-copy"><strong>{item.agent}</strong><span>{item.message}</span></div><span className="agent-step-status">{item.status === "completed" ? "DONE" : "ACTIVE"}</span></li>)}</ol>}
+                </div>}
                 <div className="suggestions"><span className="suggestions-label">A FEW STARTING POINTS</span>{starterQuestions.map((question) => <button key={question} onClick={() => setTopic(question)}>{question}<Icon name="arrow-up-right" size={13} /></button>)}</div>
               </section>
 

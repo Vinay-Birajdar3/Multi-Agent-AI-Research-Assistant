@@ -61,7 +61,7 @@ Think of it as having 6 cooperative agents:
 - Easy export options
 
 📥 **Multiple Export Formats**
-- Download as Markdown
+- Download as PDF
 - Download as Plain Text
 - Formatted for easy sharing
 
@@ -185,7 +185,7 @@ Think of it as having 6 cooperative agents:
          ▼
 ┌─────────────────────────────────────┐
 │  OUTPUT & DOWNLOADS                 │
-│  - Markdown Report                  │
+│  - PDF Research Brief               │
 │  - Text Report                      │
 │  - Quality Metrics                  │
 └─────────────────────────────────────┘
@@ -327,7 +327,7 @@ Replace `your_groq_api_key_here` and `your_tavily_api_key_here` with your actual
 5. **Use the interface:**
    - Enter a research question or choose a starting point
    - Review the generated brief, source ledger, and claim checks
-   - Export the brief as Markdown or plain text
+   - Export the brief as PDF or plain text
 
 The React interface loads its browser runtime, icons, and fonts from public CDNs, so the first page load requires an internet connection. No Node.js installation or frontend build step is needed.
 
@@ -365,7 +365,7 @@ Visit `http://localhost:8000`
 - Quality evaluation and score
 
 **6. Download Report:**
-- Click "Download as Markdown" or "Download as Text"
+- Click "Download PDF" or "Download plain text"
 - Use it in your project, blog, or presentation
 
 ### Using Command Line (Alternative)
@@ -411,7 +411,7 @@ Multi-Agent-AI-Research-Assistant/
 **server.py and frontend/**
 - React research desk with local brief history
 - Displays plans, linked sources, claim checks, and evidence-based scores
-- Exports the final brief as Markdown or plain text
+- Exports the final brief as a formatted PDF or plain text
 - Serves the UI and existing Python workflow from one local origin
 
 **agents.py**

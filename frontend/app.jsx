@@ -186,35 +186,158 @@ function App() {
     }
   }
 
-  function downloadReport(format) {
+  function downloadText() {
     if (!result) return;
     const lines = [
-      `# Research brief: ${result.topic || topic}`,
+      `Research brief: ${result.topic || topic}`,
       "",
-      "## Research plan",
+      "RESEARCH PLAN",
       ...(result.plan || []).map((item, index) => `${index + 1}. ${item}`),
       "",
-      "## Report",
+      "REPORT",
       result.report || "",
       "",
-      "## Sources",
-      ...(result.sources_summary || []).map((source) => `- [${source.title}](${source.url})\n  ${source.snippet || ""}`),
+      "SOURCES",
+      ...(result.sources_summary || []).map((source) => `${source.title}\n${source.url}\n${source.snippet || ""}`),
       "",
-      "## Verification",
+      "VERIFICATION",
       result.fact_check?.overall_verdict || "No verification summary was returned.",
       "",
-      "## Evaluation",
+      "EVALUATION",
       JSON.stringify(result.evaluation || {}, null, 2),
     ];
-    const content = lines.join("\n");
-    const blob = new Blob([format === "txt" ? content.replace(/[#*]/g, "") : content], {
-      type: format === "txt" ? "text/plain" : "text/markdown",
-    });
+    const blob = new Blob([lines.join("\n")], { type: "text/plain" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = `fieldwork-${(result.topic || topic).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.${format}`;
+    link.download = `fieldwork-${(result.topic || topic).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.txt`;
     link.click();
     URL.revokeObjectURL(link.href);
+  }
+
+  function downloadPdf() {
+    if (!result) return;
+    const Pdf = window.jspdf?.jsPDF;
+    if (!Pdf) {
+      setError("PDF export could not load. Check your internet connection and try again.");
+      return;
+    }
+
+    const pdf = new Pdf({ unit: "pt", format: "a4" });
+    const pageWidth = pdf.internal.pageSize.getWidth();
+    const pageHeight = pdf.internal.pageSize.getHeight();
+    const margin = 48;
+    const contentWidth = pageWidth - margin * 2;
+    let cursorY = 48;
+    const cleanPdfText = (value) => String(value ?? "")
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^\x20-\x7E]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    function writeText(value, { size = 10, bold = false, color = [53, 65, 56], indent = 0, after = 0 } = {}) {
+      const text = cleanPdfText(value);
+      if (!text) {
+        cursorY += size * 0.6;
+        return;
+      }
+
+      pdf.setFont("helvetica", bold ? "bold" : "normal");
+      pdf.setFontSize(size);
+      pdf.setTextColor(...color);
+      const lines = pdf.splitTextToSize(text, contentWidth - indent);
+      const lineHeight = size * 1.45;
+      for (const line of lines) {
+        if (cursorY + lineHeight > pageHeight - margin) {
+          pdf.addPage();
+          cursorY = margin;
+        }
+        pdf.text(line, margin + indent, cursorY);
+        cursorY += lineHeight;
+      }
+      cursorY += after;
+    }
+
+    function writeHeading(value) {
+      cursorY += 7;
+      writeText(value, { size: 13, bold: true, color: [35, 59, 48], after: 4 });
+    }
+
+    pdf.setFillColor(30, 48, 40);
+    pdf.rect(0, 0, pageWidth, 8, "F");
+    writeText("FIELDWORK / RESEARCH BRIEF", { size: 8, bold: true, color: [133, 153, 113], after: 9 });
+    writeText(result.topic || topic, { size: 21, bold: true, color: [32, 42, 35], after: 4 });
+    writeText(`Generated ${new Date().toLocaleString()}  |  ${(result.sources_summary || []).length} sources  |  ${formatNumber(result.metrics?.total_tokens)} tokens`, { size: 8, color: [116, 126, 117], after: 8 });
+    pdf.setDrawColor(220, 224, 216);
+    pdf.line(margin, cursorY, pageWidth - margin, cursorY);
+    cursorY += 16;
+
+    if (result.plan?.length) {
+      writeHeading("Research plan");
+      result.plan.forEach((item, index) => writeText(`${index + 1}. ${item}`, { indent: 10, size: 9 }));
+    }
+
+    writeHeading("Research brief");
+    let inSourcesSection = false;
+    for (const rawLine of (result.report || "No report was returned.").split("\n")) {
+      const line = rawLine.trim();
+      if (!line) {
+        cursorY += 5;
+        continue;
+      }
+      if (/^#{1,6}\s*sources\b/i.test(line)) {
+        inSourcesSection = true;
+        continue;
+      }
+      if (inSourcesSection) continue;
+      const heading = line.match(/^#{1,6}\s+(.+)$/);
+      if (heading) {
+        writeHeading(heading[1]);
+      } else if (/^[-*]\s/.test(line)) {
+        writeText(`- ${line.slice(2)}`, { indent: 10, size: 9 });
+      } else {
+        writeText(line.replace(/^\*\*(.+)\*\*$/, "$1"), { size: 9 });
+      }
+    }
+
+    if (result.sources_summary?.length) {
+      writeHeading("Sources");
+      result.sources_summary.forEach((source, index) => {
+        writeText(`${index + 1}. ${source.title || "Untitled source"}`, { size: 9, bold: true });
+        writeText(source.url || "", { size: 8, color: [99, 119, 72] });
+        if (source.snippet) writeText(source.snippet, { size: 8, color: [105, 113, 106], after: 4 });
+      });
+    }
+
+    writeHeading("Fact verification");
+    writeText(result.fact_check?.overall_verdict || "No verification summary was returned.", { size: 9 });
+    (result.fact_check?.claims || []).forEach((claim, index) => {
+      writeText(`${index + 1}. ${claim.status || "Unrated"}: ${claim.claim || "Claim"}`, { size: 9, bold: true });
+      if (claim.notes) writeText(claim.notes, { size: 8, indent: 10, color: [105, 113, 106] });
+    });
+
+    writeHeading("Evidence evaluation");
+    const evaluation = result.evaluation || {};
+    ["Overall Quality", "Claim Support", "Citation Integrity", "Plan Coverage", "Section Coverage"].forEach((name) => {
+      writeText(`${name}: ${formatScore(evaluation[name])}${evaluation[name] == null ? "" : " / 10"}`, { size: 9 });
+    });
+    if (evaluation.summary) writeText(evaluation.summary, { size: 8, color: [105, 113, 106], after: 4 });
+    if (evaluation.methodology) writeText(evaluation.methodology, { size: 8, color: [105, 113, 106] });
+
+    const pageCount = pdf.getNumberOfPages();
+    for (let pageNumber = 1; pageNumber <= pageCount; pageNumber += 1) {
+      pdf.setPage(pageNumber);
+      pdf.setDrawColor(220, 224, 216);
+      pdf.line(margin, pageHeight - 34, pageWidth - margin, pageHeight - 34);
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(8);
+      pdf.setTextColor(135, 145, 137);
+      pdf.text("FIELDWORK / RESEARCH STUDIO", margin, pageHeight - 20);
+      pdf.text(`Page ${pageNumber} of ${pageCount}`, pageWidth - margin, pageHeight - 20, { align: "right" });
+    }
+
+    const slug = (result.topic || topic).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "research-brief";
+    pdf.save(`fieldwork-${slug}.pdf`);
   }
 
   function openHistory(item) {
@@ -346,7 +469,7 @@ function App() {
             <section className="results-view">
               <div className="results-heading">
                 <div><div className="eyebrow"><span className="eyebrow-line" /> RESEARCH BRIEF / COMPLETE</div><h1>{result.topic || topic}</h1></div>
-                <div className="export-menu"><button className="export-button" onClick={() => downloadReport("md")}><Icon name="download" size={16} /> Export brief</button><button className="icon-button" title="Download plain text" aria-label="Download plain text" onClick={() => downloadReport("txt")}><Icon name="file-down" /></button></div>
+                <div className="export-menu"><button className="export-button" onClick={downloadPdf}><Icon name="file-down" size={16} /> Download PDF</button><button className="icon-button" title="Download plain text" aria-label="Download plain text" onClick={downloadText}><Icon name="file-text" /></button></div>
               </div>
 
               <div className="score-strip">

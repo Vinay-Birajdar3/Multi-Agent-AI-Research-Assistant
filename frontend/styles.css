@@ -33,10 +33,10 @@ button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px sol
 .rail-link.is-active svg { color: var(--lime); }
 .rail-key { margin-left: auto; color: #89978d; font: 10px var(--mono); }
 .history-label { margin-top: 42px; }
-.history-list { display: grid; gap: 4px; margin-top: 13px; }
-.history-link { gap: 9px; padding: 9px; color: #bdc7be; background: transparent; font-size: 11px; line-height: 1.4; border-radius: 4px; }
+.history-list { display: grid; min-width: 0; gap: 4px; margin-top: 13px; }
+.history-link { min-width: 0; overflow: hidden; gap: 9px; padding: 9px; color: #bdc7be; background: transparent; font-size: 11px; line-height: 1.4; border-radius: 4px; }
 .history-link:hover, .rail-link:hover { background: #30453a; }
-.history-link span:last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.history-link span:last-child { min-width: 0; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .history-dot { width: 5px; height: 5px; flex: 0 0 5px; border-radius: 50%; background: #70877a; }
 .history-empty { padding: 0 9px; color: #89978d; font-size: 11px; line-height: 1.5; }
 .rail-bottom { margin-top: auto; }
